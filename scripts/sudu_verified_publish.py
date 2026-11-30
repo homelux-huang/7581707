@@ -303,8 +303,9 @@ def independently_solved(q: dict, revision: str) -> str:
         return "not_checked"
     return "matched" if s["answer"].upper() == q["officialFinalAnswer"].upper() else "mismatch"
 
-def teaching_content_complete(t: dict, subject: str, official_answer: str) -> bool:
-    """Pure content validator; this function never grants UI or release approval."""
+def teaching_content_complete(t: dict, subject: str, official_answer: str, *,
+                              envelope_calculation_reviewed: object = None) -> bool:
+    """Validate content without modifying bytes used for the teaching digest."""
     if not (isinstance(t, dict) and good(t.get("teacherSummary")) and good(t.get("elementarySummary"))
             and good(t.get("memory")) and good(t.get("concept")) and good(t.get("extension"))
             and good(t.get("source"))):
@@ -315,7 +316,17 @@ def teaching_content_complete(t: dict, subject: str, official_answer: str) -> bo
     if not all(isinstance(opts[L], dict) and good(opts[L].get("teacher")) and good(opts[L].get("elementary"))
                and good(opts[L].get("reason")) for L in LETTERS):
         return False
-    if t.get("calculationReviewed") is not True or type(t.get("hasExamCalculation")) is not bool:
+    if type(t.get("hasExamCalculation")) is not bool:
+        return False
+    # Older native G5 pre-dates duplication of this attestation into lesson
+    # content. Accept it only from the actual issuer, for an explicitly absent
+    # calculation. Never override a present nested value or relax math lessons.
+    reviewed_non_calculation = (
+        envelope_calculation_reviewed is True and t["hasExamCalculation"] is False
+        and "examCalculation" in t and t["examCalculation"] is None
+        and "calculationReviewed" not in t
+    )
+    if t.get("calculationReviewed") is not True and not reviewed_non_calculation:
         return False
     if t["hasExamCalculation"]:
         c = t.get("examCalculation") or {}
@@ -335,12 +346,16 @@ def teaching_content_complete(t: dict, subject: str, official_answer: str) -> bo
     return True
 
 
-def teaching_complete(q: dict, subject: str, official_answer: str) -> bool:
+def teaching_complete(q: dict, subject: str, official_answer: str, *,
+                      native_g5_applied: bool = False) -> bool:
+    evidence = q.get("teachingQaEvidence") or {}
     if not (q.get("teachingQaStatus") == "PASS" and q.get("uiQaStatus") == "PASS"
             and q.get("studentReleaseApproved") is True
-            and teaching_content_complete(q.get("teaching") or {}, subject, official_answer)):
+            and teaching_content_complete(
+                q.get("teaching") or {}, subject, official_answer,
+                envelope_calculation_reviewed=(
+                    evidence.get("calculationReviewed") if native_g5_applied else None))):
         return False
-    evidence = q.get("teachingQaEvidence") or {}
     return bool(good(evidence.get("reviewer")) and good(evidence.get("reviewedAt"))
                 and good(evidence.get("evidencePath")) and evidence.get("allFourOptionsReviewed") is True
                 and evidence.get("calculationReviewed") is True)
@@ -615,7 +630,7 @@ def official_notice_scope_certified(source: Path, year: int, q: dict, proof: dic
 
 
 def apply_independently_certified_review(source: Path, year: int, q: dict, manifest: dict,
-                                        audit: dict | None) -> dict:
+                                        audit: dict | None, review_policy: dict | None = None) -> dict:
     """Fail closed: a source or answer change invalidates the entire certificate.
 
     Never changes original QID, answer candidate, OCR source, crop or SQLite.
@@ -650,7 +665,7 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
         from scripts import sudu_independent_review_gate as reviewer_gate
     except ModuleNotFoundError:
         import sudu_independent_review_gate as reviewer_gate
-    policy=reviewer_gate.policy_from_trusted_main()
+    policy=review_policy if review_policy is not None else reviewer_gate.policy_from_trusted_main()
     if (not isinstance(policy,dict)
             or policy.get("reviewMode")!="DISTINCT_AI_CONTENT_RECEIPT_V1"):
         return q  # Never fall back to old human-teacher signer admission.
@@ -725,7 +740,7 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
             "auditEvidenceSha256":docs["blind"][1]},
         "teaching":teach["content"],"teachingQaStatus":"PASS",
         "teachingQaEvidence":{**ev("teaching"),"allFourOptionsReviewed":True,
-                              "calculationReviewed":True},
+                              "calculationReviewed":teach["calculationReviewed"]},
         "uiQaStatus":"PASS",
         "uiQaEvidence":ev("ui"),"studentReleaseApproved":True
     })
@@ -734,14 +749,14 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
 
 
 def final_review_authorized(source: Path, q: dict, item: dict, audit: dict | None,
-                            revision: str) -> tuple[bool, str]:
+                            revision: str, review_policy: dict | None = None) -> tuple[bool, str]:
     """Final admission guard: source PASS flags and overlay pass-through are not authority."""
     try:
         try:
             from scripts import sudu_independent_review_gate as reviewer_gate
         except ModuleNotFoundError:
             import sudu_independent_review_gate as reviewer_gate
-        policy = reviewer_gate.policy_from_trusted_main()
+        policy = review_policy if review_policy is not None else reviewer_gate.policy_from_trusted_main()
         if not isinstance(policy, dict) or policy.get("reviewMode") != "DISTINCT_AI_CONTENT_RECEIPT_V1":
             return False, "trusted_ai_review_policy_missing"
         def evidence(proof):
@@ -787,7 +802,7 @@ def final_review_authorized(source: Path, q: dict, item: dict, audit: dict | Non
     except (OSError, ValueError, TypeError, KeyError, AttributeError, UnicodeError):
         return False, "independent_final_admission_evidence_invalid"
 
-def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
+def snapshot(src: Path, output: Path, year: int, source_sha: str, review_policy: dict | None = None, *, diagnostics: dict | None = None) -> dict:
     d = src / f"sudu/data/processed/{year}"
     bank, manifest = read(d / "questions.json"), read(d / "webp-manifest.json")
     inventory = read(d / "inventory.json")
@@ -811,7 +826,11 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
             raise ValueError(f"Duplicate stable question ID: {qid}")
         seen.add(qid)
         item = entries.get(qid)
-        q = apply_independently_certified_review(src,year,q,item,certified_reviews.get(qid))
+        reviewed = apply_independently_certified_review(src,year,q,item,certified_reviews.get(qid),review_policy)
+        # The overlay returns a fresh dict only after native issuer and
+        # review authorization checks. Source-only QA flags cannot opt in.
+        native_g5_applied = reviewed is not q
+        q = reviewed
         qa_per_subject[subject]["candidate"] += 1
         image_ok = image_proof(q, item, shared, src)
         if individual_image_proof(q,item,src):
@@ -840,18 +859,21 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
         qa_per_subject[subject]["finalAnswerQaPass"] += int(official_ok)
         solve = independently_solved(q,revision)
         ai[solve] += 1
+        if diagnostics is not None:
+            diagnostics[qid] = {"solve": solve, "ocr": ocr_ok, "official": official_ok}
         reason = ("image_pending" if not image_ok else "ocr_or_db_pending" if not ocr_ok
                   else "official_final_pending" if not official_ok else "ai_"+solve if solve != "matched"
                   else "teaching_pending")
         if not (ocr_ok and official_ok and solve == "matched"
-                and teaching_complete(q,subject,str(q.get("officialFinalAnswer","")).upper())):
+                and teaching_complete(q,subject,str(q.get("officialFinalAnswer","")).upper(),
+                                      native_g5_applied=native_g5_applied)):
             blocked.append({"id":qid,"reason":reason})
             continue
         if not certificates_complete(src,q,item,shared):
             blocked.append({"id":qid,"reason":"sha_pinned_qa_certificate_missing"})
             continue
         authorized, authorization_reason = final_review_authorized(
-            src, q, item, certified_reviews.get(qid), revision)
+            src, q, item, certified_reviews.get(qid), revision, review_policy)
         if not authorized:
             blocked.append({"id":qid,"reason":"independent_review_"+authorization_reason})
             continue
@@ -870,6 +892,10 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
         approved_files.add(target.resolve())
         released.append(public_question(q,year,subject,location))
         qa_per_subject[subject]["studentReady"] += 1
+    if diagnostics is not None:
+        for issue in blocked:
+            if issue["id"] in diagnostics:
+                diagnostics[issue["id"]]["reason"] = issue["reason"]
     expected = int(inventory.get("expected",manifest.get("expected",COUNT[year])))
     if expected != COUNT[year] or len(questions) != expected or len(entries) != expected or len(seen) != expected:
         raise ValueError(f"{year} mismatch expected/candidates/manifest/IDs: {expected}/{len(questions)}/{len(entries)}/{len(seen)}")
@@ -921,13 +947,17 @@ def publication_provenance(source_sha: str, source_tree_signature: str = "") -> 
     }
 
 
-def stage(source: Path, dest: Path, source_sha: str, source_tree_signature: str = ""):
+def stage(source: Path, dest: Path, source_sha: str, source_tree_signature: str = "", *, review_policy: dict | None = None, diagnostics: dict | None = None):
+    if review_policy is not None:
+        from scripts import sudu_independent_review_gate as reviewer_gate
+        if not reviewer_gate._ai_registry_exactly_matches_protected_main_policy(review_policy):
+            raise ValueError("explicit publisher policy must equal current protected main")
     report = { "schemaVersion":1, "dataStage":"qa_verified_only",
         "notYetLiveUntilPagesSuccess":True,
         "provenance": publication_provenance(source_sha, source_tree_signature),
         "years":{}}
     for year in YEARS:
-        report["years"][str(year)] = snapshot(source,dest,year,source_sha)
+        report["years"][str(year)] = snapshot(source,dest,year,source_sha,review_policy,diagnostics=diagnostics)
     dump(dest/"sudu/data/approved/progress.json",report)
     return report
 
