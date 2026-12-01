@@ -1,0 +1,87 @@
+name: ROLE A 114 E13-E14-E15-E20 original PDFs native source and SQLite (NO RELEASE)
+on:
+  push:
+    branches: [source/work-114-e13-e14-e15-e20-20261201]
+  pull_request:
+    branches: [qa/114-115-official-visual-review]
+    paths:
+      - scripts/role_a_114_e13_e14_e15_e20_source_admission_20261201.py
+      - tests/test_role_a_114_e13_e14_e15_e20_source_admission_20261201.py
+      - .github/workflows/role-a-114-e13-e14-e15-e20-source-admission-20261201.yml
+permissions:
+  contents: read
+jobs:
+  native_e13-e14-e15-e20_source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests
+            sudu/data/processed/114
+            sudu/data/processed/115
+            sudu/data/original/114/00-E
+            sudu/data/original/114/00-E-answers
+      - uses: actions/checkout@v4
+        with:
+          ref: a9265566aeb32405bb672972ca608a5ecce58b1a
+          path: _publisher_main
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q pillow pymupdf
+      - name: Download and SHA verify original three official PDFs
+        env:
+          E13141520_PDF_DIR: ${{ runner.temp }}/e13-e14-e15-e20-official-pdfs
+        run: |
+          python - <<'PY'
+          import json,os,urllib.request,hashlib
+          from pathlib import Path
+          from scripts.role_a_114_e13_e14_e15_e20_source_admission_20261201 import PDFS
+          r=Path(os.environ['E13141520_PDF_DIR']);r.mkdir()
+          b=Path('sudu/data/processed/114')
+          q=next(q for q in json.loads((b/'questions.json').read_text())['questions'] if q['questionId']=='114-00-E-13')
+          status=json.loads((b/'official-confirmation-status.json').read_text())['confirmations']['00-E']
+          urls={'question':q['questionProvenance']['officialPdf'],'answer':q['answerProvenance']['officialPdf'],'notice':status['pdfSourceUrl']}
+          for name,url in urls.items():
+              raw=urllib.request.urlopen(url,timeout=60).read()
+              assert hashlib.sha256(raw).hexdigest()==PDFS[name],name
+              (r/(name+'.pdf')).write_bytes(raw)
+          PY
+      - name: Native source and ten meaningful positive negative tests
+        env:
+          PUBLISHER_CHECKER_PATH: ${{ github.workspace }}/_publisher_main/scripts/sudu_verified_publish.py
+          E13141520_FROZEN_SOURCE_ADMISSION: '1'
+          E13141520_PDF_DIR: ${{ runner.temp }}/e13-e14-e15-e20-official-pdfs
+        run: python -m unittest discover -s tests -p 'test_role_a_114_e13_e14_e15_e20_source_admission_20261201.py' -v
+      - name: Verify bounded source diff and clean checkout
+        run: |
+          python - <<'PY'
+          import subprocess
+          from scripts import role_a_114_e13_e14_e15_e20_source_admission_20261201 as source
+          expected = {
+              source.P + name for name in
+              ('inventory.json', 'question-bank.sqlite3', 'questions.json', 'webp-manifest.json')
+          }
+          expected.update(source.issuer(qid, kind) for qid in source.QIDS for kind in ('ocr', 'official'))
+          expected.update([
+              source.REPORT, source.SQL,
+              'scripts/role_a_114_e13_e14_e15_e20_source_admission_20261201.py',
+              'tests/test_role_a_114_e13_e14_e15_e20_source_admission_20261201.py',
+              '.github/workflows/role-a-114-e13-e14-e15-e20-source-admission-20261201.yml',
+          ])
+          actual = set(subprocess.check_output(
+              ['git', 'diff', '--name-only', source.BASE, 'HEAD'], text=True
+          ).splitlines())
+          if actual != expected:
+              raise SystemExit(f'Unbounded source diff: {sorted(actual ^ expected)}')
+          PY
+          git diff --exit-code
