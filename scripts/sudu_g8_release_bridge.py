@@ -4,17 +4,18 @@ No CLI option can grant E/G6/G8 trust. Trust entries must already be vetted
 and pinned at protected main. Raw G6 transport evidence stays outside git.
 """
 from __future__ import annotations
-import argparse, copy, hashlib, json, os, re, shutil, sqlite3, subprocess, tempfile
+import argparse, copy, hashlib, io, json, os, re, shutil, sqlite3, subprocess, tarfile, tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
 from scripts import sudu_verified_publish as pub
+from scripts import sudu_pages_evidence as pages
 from scripts import sudu_independent_review_gate as gate
 
 ROOT=Path(__file__).resolve().parents[1]
 SCHEMA='AUTHENTICATED_G8_BRIDGE_V1'
 MATRIX=tuple((w,h,t) for w,h in [(360,800),(375,812),(390,844),(412,915),(430,932),(768,1024),(1024,768),(1440,900)] for t in ('light','dark'))
 FORMAL_WORKFLOW='.github/workflows/work-authenticated-g8-formal-20261115.yml'
-CODE=(FORMAL_WORKFLOW,'scripts/sudu_verified_publish.py','scripts/sudu_independent_review_gate.py','scripts/sudu_g8_release_bridge.py','scripts/build.py','tests/sudu_g8_release_bridge_browser.cjs','sudu/v4-115-multisubject-review-demo.html','sudu/verified-questions-runtime.js')
+CODE=('scripts/sudu_pages_evidence.py','.github/workflows/pages.yml','scripts/sudu_g8_archive.py',FORMAL_WORKFLOW,'scripts/sudu_verified_publish.py','scripts/sudu_independent_review_gate.py','scripts/sudu_g8_release_bridge.py','scripts/build.py','tests/sudu_g8_release_bridge_browser.cjs','sudu/v4-115-multisubject-review-demo.html','sudu/verified-questions-runtime.js')
 SHA=re.compile(r'^[0-9a-f]{64}$')
 class Hold(ValueError): pass
 
@@ -50,8 +51,8 @@ def put(root,rel,b):
  p.chmod(0o600)
 
 def trusted_policy():
- p=gate.policy_from_trusted_main()
- require(isinstance(p,dict) and p.get('reviewMode')=='DISTINCT_AI_CONTENT_RECEIPT_V1' and p.get('requireHumanTeacher') is False,'V1 protected policy required')
+ from scripts import sudu_g8_archive
+ _,p=sudu_g8_archive.current_policy()
  require(gate._ai_registry_exactly_matches_protected_main_policy(p),'policy must equal actual protected-main policy')
  return p
 
@@ -66,6 +67,56 @@ def code_bindings():
   require(git(ROOT,'rev-parse','HEAD:'+p)==oid,'code must match exact committed Blob')
   result[p]=oid
  return result
+
+def build_committed_site(commit,output):
+ """Build only public inputs exported from the pinned Git object tree.
+
+ The worktree is not an authority for asset lists, public data or crop sources.
+ Copy only allowlisted public files and explicit crop dependencies; never
+ export private application data. Validate archive bytes against Git Blobs
+ because export attributes can otherwise transform or omit committed files.
+ """
+ from scripts import build
+ require(gate.HEX40.fullmatch(str(commit)) and git(ROOT,'rev-parse','HEAD')==commit,'build code commit changed')
+ raw=subprocess.check_output(['git','-C',str(ROOT),'ls-tree','-rz','--full-tree',commit],stderr=subprocess.DEVNULL)
+ entries={}
+ for record in raw.split(b'\0'):
+  if not record:continue
+  meta,path=record.split(b'\t',1);mode,kind,oid=meta.decode('ascii').split();rel=path.decode('utf-8')
+  entries[rel]=(mode,kind,oid)
+ selected={rel for rel in entries if build.included(Path(rel))}
+ crop='sudu/demo-question-crops.json'
+ def regular(rel):
+  require(isinstance(rel,str) and rel and not Path(rel).is_absolute() and '..' not in Path(rel).parts and '\\' not in rel,'unsafe committed build input')
+  require(rel in entries and entries[rel][0] in ('100644','100755') and entries[rel][1]=='blob','committed build input must be a regular file')
+ if crop in entries:
+  regular(crop);selected.add(crop)
+  config_raw=subprocess.check_output(['git','-C',str(ROOT),'cat-file','blob',entries[crop][2]],stderr=subprocess.DEVNULL)
+  require(gate.blob_oid(config_raw)==entries[crop][2],'committed crop configuration bytes')
+  config=json.loads(config_raw,object_pairs_hook=gate._no_duplicate_keys)
+  require(isinstance(config,dict) and isinstance(config.get('crops'),list),'committed crop configuration')
+  for item in config['crops']:
+   require(isinstance(item,dict),'committed crop entry')
+   source=item.get('source');target=item.get('output');regular(source)
+   require(Path(source).suffix.lower()=='.webp' and source.startswith('sudu/data/original/'),'official committed crop source required')
+   require(isinstance(target,str) and target.startswith('sudu/questions/115/') and '..' not in Path(target).parts and '\\' not in target and Path(target).suffix.lower()=='.webp','unsafe committed crop output')
+   selected.add(source)
+ require('index.html' in selected,'committed index template required')
+ for rel in selected:regular(rel)
+ archive=subprocess.check_output(['git','--literal-pathspecs','-C',str(ROOT),'archive','--format=tar',commit,'--',*sorted(selected)],stderr=subprocess.DEVNULL)
+ with tempfile.TemporaryDirectory(prefix='sudu-g8-committed-build-') as temporary:
+  snapshot=Path(temporary);seen=set()
+  with tarfile.open(fileobj=io.BytesIO(archive),mode='r:') as exported:
+   for member in exported:
+    if member.isdir():continue
+    rel=member.name
+    require(member.isfile() and rel in selected and rel not in seen,'unexpected committed archive member')
+    content=exported.extractfile(member).read()
+    require(gate.blob_oid(content)==entries[rel][2],'archive differs from committed build Blob')
+    put(snapshot,rel,content);seen.add(rel)
+  require(seen==selected,'committed build input omitted from archive')
+  build.build(output_dir=output,source_root=snapshot,build_revision=commit)
+
 def authorization(p,qid):
  e=(p.get('trustedAiReviewReceipts') or {}).get(qid);g=(p.get('trustedG6Receipts') or {}).get(qid)
  require(isinstance(e,dict) and isinstance(g,dict),'protected E and G6 receipts required')
@@ -86,6 +137,22 @@ def g6_verified(p,source,audit,q,revision,private_evidence):
   require(isinstance(d.get(field),str) and d[field] not in ('UNVERIFIED','NOT_EXECUTED') and entry.get(field)==d[field],'G6 actual '+field+' not pinned')
  for field in ('modelInputSha256','rawRequestSha256','rawResponseSha256'):require(SHA.fullmatch(d[field]),'G6 hash format')
  require(gate.HEX40.fullmatch(d['sourceCommit']),'G6 source commit')
+ # A blind issuer is committed AFTER the frozen input. Verify ancestor lineage
+ # and identical G2, G3, G5 and original WebP Git blobs across both commits.
+ try:
+  ancestor=(git(source,'merge-base',d['sourceCommit'],'HEAD')==d['sourceCommit'])
+ except subprocess.SubprocessError:
+  ancestor=False
+ require(ancestor,'G6 frozen source commit not an ancestor')
+ frozen_paths=[audit['evidence'][name] for name in ('ocr','official','teaching')]
+ frozen_paths.append((q.get('assets') or {}).get('singleQuestionWebp'))
+ for rel in frozen_paths:
+  require(isinstance(rel,str) and rel and not Path(rel).is_absolute() and '..' not in Path(rel).parts,'G6 frozen source path invalid')
+  try:
+   same=(git(source,'rev-parse','--verify','HEAD:'+rel)==git(source,'rev-parse','--verify',d['sourceCommit']+':'+rel))
+  except subprocess.SubprocessError:
+   same=False
+  require(same,'G6 frozen G2/G3/G5/WebP blob mismatch')
  e=p['trustedAiReviewReceipts'][q['questionId']]
  require(d['operatorSessionId'] not in (d['reviewerSessionId'],e.get('sourceAuthorSessionId'),e.get('reviewerSessionId')),'independent G6 operator required')
  require(entry.get('firstAnswer')==d['answer'] and entry.get('reasoningSha256')==sha(d['blindReasoning'].encode()),'G7 first-answer binding')
@@ -134,7 +201,10 @@ def non_ui(source,qid,audit_rel,private_evidence):
  o,off,t=docs['ocr'],docs['official'],docs['teaching']
  require(o.get('questionRevision')==revision and o.get('webpSha256')==m['sha256'] and o.get('question')==q['question'] and o.get('options')==q['options'] and o.get('visualTextCompared') is True,'G2 exact text/image')
  require(off.get('officialPdfSha256')==pub.pdf_sha(q,'answer') and off.get('finalAnswer')==q['answer'] and off.get('officialPage')==pub.official_source_index(year) and off.get('correctionNoticeReviewed') is True and pub.official_notice_scope_certified(source,year,q,off),'G3 official final/correction scope')
- require(t.get('questionRevision')==revision and t.get('allFourOptionsReviewed') is True and t.get('calculationReviewed') is True and pub.teaching_content_complete(t.get('content'),identity[1],q['answer']),'complete native G5 content')
+ require(t.get('questionRevision')==revision and t.get('allFourOptionsReviewed') is True
+         and t.get('calculationReviewed') is True and pub.teaching_content_complete(
+             t.get('content'),identity[1],q['answer'],
+             envelope_calculation_reviewed=t['calculationReviewed']),'complete native G5 content')
  p=trusted_policy();require(qid in p.get('trustedAiReviewReceipts',{}),'protected E receipt absent')
  approved,reason=gate.certified(source,audit,q,m,t,raws['teaching'],policy=p)
  require(approved and reason!='exact_five_historical_students_preserved','genuine distinct E: '+reason)
@@ -143,21 +213,49 @@ def non_ui(source,qid,audit_rel,private_evidence):
  row=pub.public_question(q,year,identity[1],f'data/approved/webp/{year}/{qid}.webp')
  return {'qid':qid,'year':year,'sourceCommit':commit,'sourceRevision':revision,'webpSha256':m['sha256'],'teachingDigest':sha(canonical(t['content'])),'teachingEvidenceSha256':sha(raws['teaching']),'officialEvidenceSha256':sha(raws['official']),'authorizationSha256':authorization(p,qid),'auditPath':audit_rel,'audit':audit,'question':q,'row':row,'rowSha256':sha(canonical(row)),'imageAssets':certified,'codeBindings':code_bindings(),'codeCommit':git(ROOT,'rev-parse','HEAD'),'g6ResponseSha256':g6['rawResponseSha256']}
 
+def replace_approved(native, site):
+ target=site/'sudu/data/approved'
+ if target.exists():shutil.rmtree(target)
+ shutil.copytree(native/'sudu/data/approved',target)
+
+def advance_progress(stats,subject,approved_count,baseline):
+ # Use this QID's original native classification, even when other rows
+ # occupy a different pending bucket.
+ reasons=stats['pendingReasonCounts']
+ reason=baseline['reason']
+ require(reasons[reason]>0 and baseline['ocr'] and baseline['official'],
+         'native source proof and pending classification required')
+ reasons[reason]-=1
+ if not reasons[reason]:del reasons[reason]
+ if baseline['solve']!='matched':
+  counter={'mismatch':'aiMismatch','not_checked':'aiNotChecked'}[baseline['solve']]
+  stats[counter]-=1
+  stats['aiSolvedMatched']+=1
+ stats['pending']-=1
+ stats['approvedCount']=approved_count
+ stats['approvedPercent']=round(100*approved_count/stats['expected'],1)
+ stats['subjects'][subject]['studentReady']+=1
+ if not stats['pending']:stats['reviewStatus']='all_question_gates_passed'
+
+
 def stage(source,qid,audit,private_evidence,dest):
  checked=non_ui(source,qid,audit,private_evidence);dest=private_new(dest,source)
  with tempfile.TemporaryDirectory(prefix='sudu-g8-build-') as temporary:
-  temp=Path(temporary);native=temp/'native';pub.stage(Path(source),native,checked['sourceCommit'])
+  temp=Path(temporary);native=temp/'native';diagnostics={}
+  pub.stage(Path(source),native,checked['sourceCommit'],review_policy=trusted_policy(),diagnostics=diagnostics)
   year=checked['year'];rel=f'sudu/data/approved/{year}.json';baseline=safe(native,rel).read_bytes();payload=json.loads(baseline)
   require(qid not in {x['canonicalId'] for x in payload['questions']},'already published QID is not a new admission')
   payload['questions'].append(checked['row']);order={x['questionId']:i for i,x in enumerate(pub.read(Path(source)/f'sudu/data/processed/{year}/questions.json')['questions'])};payload['questions'].sort(key=lambda x:order[x['canonicalId']]);payload['approvedCount']=len(payload['questions']);output=serialized(payload)
-  from scripts import build
-  build.build(output_dir=temp/'site');shutil.copytree(native/'sudu/data/approved',temp/'site/sudu/data/approved',dirs_exist_ok=True)
+  build_committed_site(checked['codeCommit'],temp/'site')
+  replace_approved(native,temp/'site')
   (temp/'site'/rel).write_bytes(output)
-  progress=pub.read(temp/'site/sudu/data/approved/progress.json');progress['years'][str(year)]['approvedCount']=payload['approvedCount'];pub.dump(temp/'site/sudu/data/approved/progress.json',progress)
+  progress=pub.read(temp/'site/sudu/data/approved/progress.json')
+  advance_progress(progress['years'][str(year)],checked['row']['subject'],payload['approvedCount'],diagnostics[qid])
+  pub.dump(temp/'site/sudu/data/approved/progress.json',progress)
   for image_rel,name,h in checked['imageAssets']:
    f=temp/'site'/f'sudu/data/approved/webp/{year}/{name}.webp';f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(safe(source,image_rel).read_bytes());require(sha(f.read_bytes())==h,'staged image race')
   manifest={k:checked[k] for k in ('qid','year','sourceCommit','sourceRevision','webpSha256','teachingDigest','teachingEvidenceSha256','officialEvidenceSha256','authorizationSha256','auditPath','rowSha256','codeBindings','codeCommit','g6ResponseSha256')}
-  manifest['siteFiles']={f.relative_to(temp/'site').as_posix():sha(f.read_bytes()) for f in (temp/'site').rglob('*') if f.is_file()}
+  manifest['siteFiles']=pages.inventory(temp/'site')
   manifest.update(schema=SCHEMA,status='PRE_G8_ONLY',pagesEligible=False,baselineSha256=sha(baseline),payloadPath=rel,payloadSha256=sha(output))
   # Manifest excludes any self-asserted UI PASS, private raw G6 or credential.
   (temp/'stage.json').write_bytes(serialized(manifest));(temp/'row.json').write_bytes(serialized(checked['row']))
@@ -170,12 +268,23 @@ def stage(source,qid,audit,private_evidence,dest):
 def validate_stage(source,stage_root,private_evidence):
  manifest,b=read(stage_root,'stage.json');require(manifest.get('schema')==SCHEMA and manifest.get('status')=='PRE_G8_ONLY' and manifest.get('pagesEligible') is False,'not authenticated staging type')
  checked=non_ui(source,manifest['qid'],manifest['auditPath'],private_evidence)
- for field in ('qid','year','sourceCommit','sourceRevision','webpSha256','teachingDigest','teachingEvidenceSha256','officialEvidenceSha256','authorizationSha256','rowSha256','codeBindings','g6ResponseSha256'):require(manifest.get(field)==checked[field],'stale stage '+field)
+ for field in ('qid','year','sourceCommit','sourceRevision','webpSha256','teachingDigest','teachingEvidenceSha256','officialEvidenceSha256','authorizationSha256','rowSha256','codeBindings','codeCommit','g6ResponseSha256'):require(manifest.get(field)==checked[field],'stale stage '+field)
  site=Path(stage_root)/'site';actual={f.relative_to(site).as_posix():sha(safe(site,f.relative_to(site).as_posix()).read_bytes()) for f in site.rglob('*') if f.is_file()}
  require(manifest.get('siteFiles')==actual,'staged HTML/runtime/assets changed')
  payload=safe(Path(stage_root)/'site',manifest['payloadPath']).read_bytes();require(sha(payload)==manifest['payloadSha256'],'staged payload bytes changed')
  require(sha(canonical(next(x for x in json.loads(payload)['questions'] if x['canonicalId']==manifest['qid'])))==checked['rowSha256'],'native serialized row changed')
  require(safe(stage_root,'row.json').read_bytes()==serialized(checked['row']),'expected original row changed')
+ # Never use the stage's self-authored hashes as its only trust root. A stage
+ # owner could change served HTML/runtime and reseal siteFiles. Independently
+ # derive the native output again from the frozen source and committed code.
+ import contextlib,io
+ with tempfile.TemporaryDirectory(prefix='sudu-g8-derive-') as temporary:
+  expected_root=Path(temporary)/'sudu-g8-expected'
+  with contextlib.redirect_stdout(io.StringIO()):
+   stage(source,manifest['qid'],manifest['auditPath'],private_evidence,expected_root)
+  expected,_=read(expected_root,'stage.json')
+  require(manifest==expected,'stage differs from reproducible native source/code output')
+  require(payload==safe(expected_root/'site',expected['payloadPath']).read_bytes(),'payload differs from reproducible native output bytes')
  return manifest,checked,sha(b)
 
 def github(path):
@@ -185,6 +294,9 @@ def github(path):
  with urlopen(Request('https://api.github.com/repos/'+gate.REPO+path,headers=headers),timeout=15) as response:return json.loads(response.read(),object_pairs_hook=gate._no_duplicate_keys)
 
 def actions_provenance(entry):
+ if 'durableArchive' in entry:
+  from scripts import sudu_g8_archive
+  return sudu_g8_archive.verify_owned(entry)
  run=github('/actions/runs/'+str(entry['runId']));job=github('/actions/jobs/'+str(entry['jobId']));artifact=github('/actions/artifacts/'+str(entry['artifactId']))
  require(str(run.get('path','')).split('@')[0]==FORMAL_WORKFLOW and run.get('event')=='workflow_dispatch' and run.get('head_branch')=='main','protected formal workflow required')
  require(job.get('name')=='formal_g8','actual formal Chromium job required')
@@ -204,6 +316,7 @@ def g8_authorized(manifest,manifest_sha,report_raw):
 def verify_report(manifest,manifest_sha,report_root):
  report,b=read(report_root,'report.json')
  require(report.get('schema')==SCHEMA and report.get('status')=='FORMAL_G8' and report.get('stageManifestSha256')==manifest_sha and report.get('payloadSha256')==manifest['payloadSha256'] and report.get('codeCommit')==manifest['codeCommit'] and report.get('codeBindings')==manifest['codeBindings'],'formal report version/bytes')
+ require(pages.original_stage(report,manifest | {'stageManifestSha256':manifest_sha})==manifest,'original formal stage differs')
  from datetime import datetime,timezone
  require(gate._time(report.get('completedAt'))<=datetime.now(timezone.utc),'formal UTC completion')
  require(report.get('errors')==[] and len(report.get('cases',[]))==16,'all16 browser cases required')
@@ -222,10 +335,13 @@ def verify_archive(report_root,entry,report):
  import zipfile
  archive=safe(report_root,'artifact.zip');require(sha(archive.read_bytes())==entry['artifactSha256'],'actual artifact archive bytes')
  with zipfile.ZipFile(archive) as z:
-  names=z.namelist();require(len(names)==len(set(names)),'duplicate artifact members')
-  for name in ['report.json']+[case['screenshot'] for case in report['cases']]:
-   require(name in names and z.getinfo(name).file_size<=20_000_000,'missing/oversize artifact member')
-   require(z.read(name)==safe(report_root,name).read_bytes(),'report/screenshot not from authentic artifact')
+  expected=['report.json']+[case['screenshot'] for case in report['cases']]
+  names=z.namelist()
+  require(len(expected)==17 and len(names)==17 and len(set(names))==17 and set(names)==set(expected),'unexpected artifact ZIP members')
+  for info in z.infolist():
+   mode=(info.external_attr>>16)&0o170000
+   require(info.filename==Path(info.filename).name and not info.is_dir() and mode!=0o120000 and info.file_size<=20_000_000,'invalid artifact member type/path/size')
+   require(z.read(info.filename)==safe(report_root,info.filename).read_bytes(),'report/screenshot not from authentic artifact')
 
 def verify_native_ui_receipt(source,q,item,audit,ui):
  require(ui.get('g8BridgeSchema')==SCHEMA,'typed bridge UI receipt')
@@ -253,9 +369,12 @@ def promote(source,stage_root,private_evidence,report_root,dest):
   audit=copy.deepcopy(checked['audit']);audit.update(status='STUDENT_QA_APPROVED',questionBeforeReview=checked['question']['question'],optionsBeforeReview=checked['question']['options'],webpSha256=manifest['webpSha256'],officialPdfSha256=pub.pdf_sha(checked['question'],'answer'),questionPdfSha256=pub.pdf_sha(checked['question'],'question'),originalAnswerCandidate=checked['question']['answer']);audit['evidence']['ui']=ui_rel
   batches=pub.reviewed_student_batches(assembled,year);batches[qid]=audit
   batch_rel=f'sudu/data/processed/{year}/verified-student-batch.json';pub.dump(assembled/batch_rel,{'schemaVersion':1,'year':year,'items':list(batches.values())})
-  native=temp/'native';pub.stage(assembled,native,manifest['sourceCommit']);pub.site_check(native)
-  require(safe(native,manifest['payloadPath']).read_bytes()==safe(Path(stage_root)/'site',manifest['payloadPath']).read_bytes(),'native final publisher differs from browser-tested bytes')
+  native=temp/'native';pub.stage(assembled,native,manifest['sourceCommit'],review_policy=trusted_policy());pub.site_check(native)
+  site=temp/'site';build_committed_site(manifest['codeCommit'],site);replace_approved(native,site)
+  require(pages.inventory(site)==manifest['siteFiles'],'native final public output differs from browser-tested bytes')
   dest.mkdir(mode=0o700);shutil.copytree(native/'sudu/data/approved',dest/'sudu/data/approved')
+  put(dest,'qa-evidence/stage.json',report['stageManifest'].encode('utf-8'))
+  put(dest,'qa-evidence/formal-report.json',report_raw)
   put(dest,'qa-evidence/'+ui_rel,safe(assembled,ui_rel).read_bytes());put(dest,'qa-evidence/'+batch_rel,safe(assembled,batch_rel).read_bytes())
  return {'status':'PROMOTION_CANDIDATE_NOT_DEPLOYED','qid':qid,'payloadSha256':manifest['payloadSha256'],'requiresProtectedPRAndPagesVerifyLive':True}
 

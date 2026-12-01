@@ -16,7 +16,8 @@ class BridgeTests(unittest.TestCase):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.source=self.root/'source';self.source.mkdir();self.private=self.root/'private';self.private.mkdir(mode=0o700)
   self.qid='115-00-MB-20';self.prefix='sudu/data/processed/115/';self.reviews=self.prefix+'review-evidence/';self.stage=self.root/'sudu-g8-stage';self.report=self.root/'report';self.report.mkdir()
   self.policy={'schemaVersion':1,'githubRepository':gate.REPO,'reviewMode':'DISTINCT_AI_CONTENT_RECEIPT_V1','requireHumanTeacher':False,'trustedAiReviewReceipts':{self.qid:{'sourceAuthorSessionId':'SYNTHETIC_AUTHOR','reviewerSessionId':'SYNTHETIC_E'}},'trustedG6Receipts':{},'trustedG8Receipts':{}}
-  self.teaching={'teacherSummary':'SYNTHETIC teacher','elementarySummary':'SYNTHETIC elementary','memory':'SYNTHETIC memory','concept':'SYNTHETIC concept','extension':'SYNTHETIC reverse check','source':'SYNTHETIC source','optionExplanations':{L:{'teacher':'SYNTHETIC teacher '+L,'elementary':'SYNTHETIC elementary '+L,'reason':'SYNTHETIC reason '+L} for L in 'ABCD'},'hasExamCalculation':False,'calculationReviewed':True,'examCalculation':None}
+  # Use the original E11 shape with synthetic content and authority only.
+  self.teaching={'teacherSummary':'SYNTHETIC teacher','elementarySummary':'SYNTHETIC elementary','memory':'SYNTHETIC memory','concept':'SYNTHETIC concept','extension':'SYNTHETIC reverse check','source':'SYNTHETIC source','optionExplanations':{L:{'teacher':'SYNTHETIC teacher '+L,'elementary':'SYNTHETIC elementary '+L,'reason':'SYNTHETIC reason '+L} for L in 'ABCD'},'hasExamCalculation':False,'examCalculation':None}
   image=io.BytesIO();Image.new('RGB',(40,20),'white').save(image,format='WEBP',lossless=True);im=image.getvalue();self.image_sha=b.sha(im)
   for year in (114,115):
    pref=f'sudu/data/processed/{year}/';questions=[];items=[]
@@ -51,21 +52,28 @@ class BridgeTests(unittest.TestCase):
    p.dump(self.source/(pref+'inventory.json'),{'expected':205,'sqlite':{'rows':205,'roundtripPass':True,'dbSha256':b.sha(dbp.read_bytes()),'sourceQuestionsSha256':b.sha((self.source/(pref+'questions.json')).read_bytes())}})
    if year==115:p.dump(self.source/(pref+'VALIDATION.json'),{'sqlite':'SQLITE_ROUNDTRIP_PASS'})
   self.audit_rel=self.reviews+'audit.json';p.dump(self.source/self.audit_rel,self.audit)
+  # The frozen input commit precedes the separate answer issuer commit, to
+  # avoid an impossible self-referential Git sourceCommit inside that issuer.
+  for command in [('init','-q'),('config','user.name','Synthetic Test'),('config','user.email','synthetic@example.invalid'),('add','-A'),('commit','-qm','SYNTHETIC FROZEN INPUT ONLY')]:subprocess.run(['git','-C',str(self.source),*command],check=True,stdout=subprocess.DEVNULL)
+  frozen=b.git(self.source,'rev-parse','HEAD')
+  self.docs['blind']['sourceCommit']=frozen
+  p.dump(self.source/self.audit['evidence']['blind'],{'schemaVersion':1,'year':115,'questionId':self.qid,'reviewer':'SYNTHETIC','reviewedAt':'2020-01-01',**self.docs['blind']})
   blind=b.read(self.source,self.audit['evidence']['blind']);g=copy.deepcopy(blind[0]);g.update(evidenceGitBlobSha=gate.blob_oid(blind[1]),firstAnswer='B',reasoningSha256=b.sha(g['blindReasoning'].encode()))
   for flag in ('isolationVerified','firstAttemptVerified','requestContainsOnlyFrozenSource','noAutomaticRetry','g7ComparisonVerified'):g[flag]=True
   self.policy['trustedG6Receipts'][self.qid]=g
-  for command in [('init','-q'),('config','user.name','Synthetic Test'),('config','user.email','synthetic@example.invalid'),('add','-A'),('commit','-qm','SYNTHETIC UNIT SOURCE ONLY')]:subprocess.run(['git','-C',str(self.source),*command],check=True,stdout=subprocess.DEVNULL)
-  self.patches=[patch.object(b,'trusted_policy',side_effect=lambda:copy.deepcopy(self.policy)),patch.object(gate,'policy_from_trusted_main',side_effect=lambda:copy.deepcopy(self.policy)),patch.object(gate,'certified',return_value=(True,'SYNTHETIC_AUTHORITY_TEST_ONLY')),patch.object(b,'code_bindings',return_value={'SYNTHETIC_CODE':'d'*40})]
+  for command in [('add','-A'),('commit','-qm','SYNTHETIC FIRST SOLVE ISSUER')]:subprocess.run(['git','-C',str(self.source),*command],check=True,stdout=subprocess.DEVNULL)
+  self.patches=[patch.object(gate,'_ai_registry_exactly_matches_protected_main_policy',return_value=True),patch.object(b,'trusted_policy',side_effect=lambda:copy.deepcopy(self.policy)),patch.object(gate,'policy_from_trusted_main',side_effect=lambda:copy.deepcopy(self.policy)),patch.object(gate,'certified',return_value=(True,'SYNTHETIC_AUTHORITY_TEST_ONLY')),patch.object(b,'code_bindings',return_value={'SYNTHETIC_CODE':'d'*40})]
   for x in self.patches:x.start();self.addCleanup(x.stop)
   def fake_build(output_dir=None):
-   out=Path(output_dir);out.mkdir();b.put(out,'sudu/v4-115-multisubject-review-demo.html',b'SYNTHETIC UNIT UI NOT G8');b.put(out,'sudu/verified-questions-runtime.js',b'SYNTHETIC UNIT RUNTIME')
-  x=patch('scripts.build.build',side_effect=fake_build);x.start();self.addCleanup(x.stop)
+   out=Path(output_dir);out.mkdir();b.put(out,'sudu/v4-115-multisubject-review-demo.html',b'SYNTHETIC UNIT UI NOT G8');b.put(out,'sudu/verified-questions-runtime.js',b'SYNTHETIC UNIT RUNTIME');p.dump(out/'sudu/release.json',{'commit':b.git(b.ROOT,'rev-parse','HEAD'),'testsRequired':True})
+   marker=out/'sudu/release.json';marker.write_text(json.dumps(json.loads(marker.read_text()))+'\n')
+  x=patch.object(b,'build_committed_site',side_effect=lambda commit,output:fake_build(output));x.start();self.build_patch=x;self.addCleanup(x.stop)
  def stage_it(self):return b.stage(self.source,self.qid,self.audit_rel,self.private,self.stage)
  def make_report(self):
   m,_,mh=b.validate_stage(self.source,self.stage,self.private);cases=[]
   for w,h,t in b.MATRIX:
    rel=f'{w}-{h}-{t}.png';Image.new('RGB',(w,h),'white').save(self.report/rel);cases.append({'width':w,'height':h,'theme':t,'result':'PASS','screenshot':rel,'screenshotSha256':b.sha((self.report/rel).read_bytes()),'stageManifestSha256':mh,'payloadSha256':m['payloadSha256']})
-  report={'schema':b.SCHEMA,'status':'FORMAL_G8','stageManifestSha256':mh,'payloadSha256':m['payloadSha256'],'codeCommit':m['codeCommit'],'codeBindings':m['codeBindings'],'runId':123,'completedAt':'2020-01-01T00:00:02Z','cases':cases,'errors':[]};p.dump(self.report/'report.json',report)
+  report={'schema':b.SCHEMA,'status':'FORMAL_G8','stageManifest':(self.stage/'stage.json').read_text(),'stageManifestSha256':mh,'payloadSha256':m['payloadSha256'],'codeCommit':m['codeCommit'],'codeBindings':m['codeBindings'],'runId':123,'completedAt':'2020-01-01T00:00:02Z','cases':cases,'errors':[]};p.dump(self.report/'report.json',report)
   with zipfile.ZipFile(self.report/'artifact.zip','w') as z:
    for name in ['report.json']+[c['screenshot'] for c in cases]:z.write(self.report/name,name)
   entry={k:m[k] for k in ('payloadSha256','rowSha256','authorizationSha256','codeBindings','codeCommit')};entry.update(stageManifestSha256=mh,reportSha256=b.sha((self.report/'report.json').read_bytes()),runId=123,jobId=456,artifactId=789,artifactSha256=b.sha((self.report/'artifact.zip').read_bytes()))
@@ -91,6 +99,25 @@ class BridgeTests(unittest.TestCase):
     try:
      with self.assertRaises(b.Hold):b.validate_stage(self.source,self.stage,self.private)
     finally:f.write_bytes(raw)
+ def test_served_renderer_or_payload_with_resealed_manifest_is_rejected(self):
+  self.stage_it();manifest_path=self.stage/'stage.json';original_manifest=manifest_path.read_bytes()
+  for rel in ['sudu/verified-questions-runtime.js','sudu/v4-115-multisubject-review-demo.html','sudu/data/approved/115.json']:
+   with self.subTest(rel=rel):
+    f=self.stage/'site'/rel;original=f.read_bytes();m=json.loads(original_manifest)
+    if rel.endswith('.json'):
+     payload=json.loads(original);payload['SYNTHETIC_UNTRUSTED_EXTRA']='resealed';f.write_bytes(b.serialized(payload));m['payloadSha256']=b.sha(f.read_bytes())
+    else:f.write_bytes(b'SYNTHETIC SUBSTITUTED RENDERER, NOT THE COMMITTED BUILD')
+    m['siteFiles'][rel]=b.sha(f.read_bytes());manifest_path.write_bytes(b.serialized(m))
+    try:
+     with self.assertRaisesRegex(b.Hold,'reproducible native'):b.validate_stage(self.source,self.stage,self.private)
+    finally:f.write_bytes(original);manifest_path.write_bytes(original_manifest)
+  # A copied payload and a resealed path/map must not change the serializer contract.
+  m=json.loads(original_manifest);rel='sudu/data/approved/UNTRUSTED_COPY.json';target=self.stage/'site'/rel
+  target.write_bytes((self.stage/'site'/m['payloadPath']).read_bytes());m['payloadPath']=rel;m['siteFiles'][rel]=b.sha(target.read_bytes());manifest_path.write_bytes(b.serialized(m))
+  try:
+   with self.assertRaisesRegex(b.Hold,'reproducible native'):b.validate_stage(self.source,self.stage,self.private)
+  finally:target.unlink();manifest_path.write_bytes(original_manifest)
+
  def test_source_code_and_authorization_changes_invalidate_stage(self):
   self.stage_it()
   with patch.object(b,'code_bindings',return_value={'SYNTHETIC_CODE':'e'*40}):
@@ -114,10 +141,23 @@ class BridgeTests(unittest.TestCase):
    with patch.object(b,'github',side_effect=response):
     with self.assertRaises(b.Hold):b.actions_provenance(e)
  def test_synthetic_only_promotion_uses_real_final_publisher_same_bytes(self):
+  issuer_path=self.source/self.audit['evidence']['teaching']
+  frozen=issuer_path.read_bytes()
   self.stage_it();self.make_report();out=self.root/'sudu-g8-promotion'
+  manifest=p.read(self.stage/'stage.json')
+  self.assertEqual(manifest['teachingDigest'],b.sha(b.canonical(self.teaching)))
+  self.assertEqual(manifest['teachingEvidenceSha256'],b.sha(frozen))
+  self.assertIsNone(p.read(self.stage/'row.json')['examCalculation'])
   with patch.object(b,'actions_provenance'):
    result=b.promote(self.source,self.stage,self.private,self.report,out)
   self.assertEqual(result['status'],'PROMOTION_CANDIDATE_NOT_DEPLOYED');self.assertEqual((out/'sudu/data/approved/115.json').read_bytes(),(self.stage/'site/sudu/data/approved/115.json').read_bytes());self.assertTrue((out/'qa-evidence'/self.prefix/'verified-student-batch.json').exists());self.assertFalse((self.source/'sudu/data/approved').exists())
+  self.assertEqual(p.read(out/'sudu/data/approved/progress.json'),p.read(self.stage/'site/sudu/data/approved/progress.json'))
+  self.assertEqual((out/'qa-evidence/stage.json').read_bytes(),(self.stage/'stage.json').read_bytes())
+  commit='a'*40
+  (self.stage/'site'/b.pages.MARKER).write_text(json.dumps({'commit':commit,'testsRequired':True})+'\n')
+  b.pages.verify_deployment(self.stage/'site',commit,self.policy,lambda entry:p.read(out/'qa-evidence/formal-report.json'))
+  self.assertEqual(issuer_path.read_bytes(),frozen)
+  self.assertNotIn('calculationReviewed',self.teaching)
  def test_untrusted_artifact_and_paths_rejected(self):
   self.stage_it();_,_,report,e=self.make_report();(self.report/'artifact.zip').write_bytes(b'changed')
   with self.assertRaises(b.Hold):b.verify_archive(self.report,e,report)
@@ -137,11 +177,44 @@ class BridgeTests(unittest.TestCase):
    with self.assertRaises((ValueError,TypeError)):b.g6_verified(self.policy,self.source,self.audit,self.q,self.revision,self.private)
   (self.source/rel).write_bytes(original);self.policy['trustedG6Receipts'][self.qid]=old
 
- def test_noCLIflag_can_authorize_production_policy(self):
-  self.patches[0].stop()
+ def test_frozen_g6_commit_must_be_ancestor_and_preserve_original_blobs(self):
+  rel=self.audit['evidence']['blind'];original=(self.source/rel).read_bytes()
+  owner=copy.deepcopy(self.policy['trustedG6Receipts'][self.qid])
   try:
-   with patch.object(gate,'_ai_registry_exactly_matches_protected_main_policy',return_value=False):
+   d=json.loads(original);d['sourceCommit']='f'*40;p.dump(self.source/rel,d)
+   attestation=copy.deepcopy(owner);attestation['sourceCommit']=d['sourceCommit'];attestation['evidenceGitBlobSha']=gate.blob_oid((self.source/rel).read_bytes())
+   self.policy['trustedG6Receipts'][self.qid]=attestation
+   with self.assertRaisesRegex(b.Hold,'G6 frozen source commit not an ancestor'):
+    b.g6_verified(self.policy,self.source,self.audit,self.q,self.revision,self.private)
+  finally:
+   (self.source/rel).write_bytes(original);self.policy['trustedG6Receipts'][self.qid]=owner
+  ocr=self.source/self.audit['evidence']['ocr'];doc=json.loads(ocr.read_bytes());doc['question']='SYNTHETIC post-freeze alteration';p.dump(ocr,doc)
+  for command in [('add','-A'),('commit','-qm','SYNTHETIC POST-FREEZE TAMPER')]:subprocess.run(['git','-C',str(self.source),*command],check=True,stdout=subprocess.DEVNULL)
+  with self.assertRaisesRegex(b.Hold,'G6 frozen G2/G3/G5/WebP blob mismatch'):
+   b.g6_verified(self.policy,self.source,self.audit,self.q,self.revision,self.private)
+
+ def test_same_code_blobs_but_changed_code_commit_invalidates_stage(self):
+  self.stage_it();original=b.git
+  def switched(root,*args):
+   if Path(root).resolve()==b.ROOT.resolve() and args==('rev-parse','HEAD'):return 'f'*40
+   return original(root,*args)
+  with patch.object(b,'git',side_effect=switched):
+   with self.assertRaisesRegex(b.Hold,'stale stage codeCommit'):
+    b.validate_stage(self.source,self.stage,self.private)
+
+ def test_extra_artifact_zip_member_rejected_even_if_digest_matches(self):
+  self.stage_it();_,_,report,entry=self.make_report()
+  with zipfile.ZipFile(self.report/'artifact.zip','a') as z:z.writestr('SYNTHETIC_UNEXPECTED_EXTRA.txt',b'not allowed')
+  entry['artifactSha256']=b.sha((self.report/'artifact.zip').read_bytes())
+  with self.assertRaisesRegex(b.Hold,'unexpected artifact ZIP members'):
+   b.verify_archive(self.report,entry,report)
+
+ def test_noCLIflag_can_authorize_production_policy(self):
+  self.patches[1].stop()
+  try:
+   from scripts import sudu_g8_archive
+   with patch.object(sudu_g8_archive,'current_policy',return_value=('f'*40,self.policy)), patch.object(gate,'_ai_registry_exactly_matches_protected_main_policy',return_value=False):
     with self.assertRaises(b.Hold):b.trusted_policy()
-  finally:self.patches[0].start()
+  finally:self.patches[1].start()
 
 if __name__=='__main__':unittest.main()
