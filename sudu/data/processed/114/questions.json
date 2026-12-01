@@ -2381,9 +2381,9 @@
       ],
       "answer": "A",
       "answerMatched": true,
-      "answerVerified": false,
-      "questionVerified": false,
-      "reviewStatus": "needs_review",
+      "answerVerified": true,
+      "questionVerified": true,
+      "reviewStatus": "SOURCE_VERIFIED_PENDING_INDEPENDENT_AI_AND_EMITTED_UI",
       "sharedMaterialIds": [],
       "assets": {
         "singleQuestionWebp": "sudu/data/processed/114/webp-v1/00-E/114-00-E-13.webp",
@@ -2403,9 +2403,28 @@
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUtc3RhbmRhcmQucGRm",
         "officialPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
         "extractMethod": "pymupdf_official_pdf_text",
-        "independentVisualVerification": false
+        "independentVisualVerification": true
       },
-      "imageQaStatus": "PASS"
+      "imageQaStatus": "PASS",
+      "textQaStatus": "PASS",
+      "officialFinalAnswer": "A",
+      "officialCorrectionChecked": true,
+      "textQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-13-ocr-publisher-20261201.json",
+        "evidenceSha256": "71716d01bbd1910e06a8c1a699a3cb2df5a2b10a60ec6f2963774c08ebe1d34a",
+        "questionRevision": "074fb9847eda936d31dfd4503f3a7a12cbde9f89ddc888957d8eba4f17fa746c",
+        "sourceImageSha256": "51b265b41dde351f307310a16247b390fc97e9102c026082324cb22d07e965cb"
+      },
+      "officialFinalQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-13-official-publisher-20261201.json",
+        "evidenceSha256": "883a457e0025f24672fbc09547b9ca71a13df5531d608583890b062755c72b2e",
+        "answerPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
+        "finalCorrectionsReviewed": true
+      }
     },
     {
       "schemaVersion": 1,
@@ -2423,9 +2442,9 @@
       ],
       "answer": "D",
       "answerMatched": true,
-      "answerVerified": false,
-      "questionVerified": false,
-      "reviewStatus": "needs_review",
+      "answerVerified": true,
+      "questionVerified": true,
+      "reviewStatus": "SOURCE_VERIFIED_PENDING_INDEPENDENT_AI_AND_EMITTED_UI",
       "sharedMaterialIds": [],
       "assets": {
         "singleQuestionWebp": "sudu/data/processed/114/webp-v1/00-E/114-00-E-14.webp",
@@ -2445,9 +2464,28 @@
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUtc3RhbmRhcmQucGRm",
         "officialPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
         "extractMethod": "pymupdf_official_pdf_text",
-        "independentVisualVerification": false
+        "independentVisualVerification": true
       },
-      "imageQaStatus": "PASS"
+      "imageQaStatus": "PASS",
+      "textQaStatus": "PASS",
+      "officialFinalAnswer": "D",
+      "officialCorrectionChecked": true,
+      "textQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-14-ocr-publisher-20261201.json",
+        "evidenceSha256": "9f372e3342973cae774d0a1f23da840fc7d9501d2918579a0d298d85826cd455",
+        "questionRevision": "6164a310c7d38229aaaf52df678121ee88f6242cf6611310badfb5b1b46714dd",
+        "sourceImageSha256": "51b265b41dde351f307310a16247b390fc97e9102c026082324cb22d07e965cb"
+      },
+      "officialFinalQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-14-official-publisher-20261201.json",
+        "evidenceSha256": "8a05125656679a1c70329076c060664a6400e01e3ba441d012d54e3fc7764111",
+        "answerPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
+        "finalCorrectionsReviewed": true
+      }
     },
     {
       "schemaVersion": 1,
@@ -2461,22 +2499,20 @@
         "You have to dress properly.",
         "You need to speak carefully.",
         "You ought to show interest in the pay.",
-        "You should ask questions about the job.\n\n\n\n\n\n\n                                                        - 3-\n\n第4 頁                                                                                114 年四技\n共12 頁                                      英文 共同科目   公告試題僅供參考"
+        "You should ask questions about the job."
       ],
       "answer": "A",
       "answerMatched": true,
-      "answerVerified": false,
-      "questionVerified": false,
-      "reviewStatus": "needs_review",
+      "answerVerified": true,
+      "questionVerified": true,
+      "reviewStatus": "SOURCE_VERIFIED_PENDING_INDEPENDENT_AI_AND_EMITTED_UI",
       "sharedMaterialIds": [],
       "assets": {
         "singleQuestionWebp": "sudu/data/processed/114/webp-v1/00-E/114-00-E-15.webp",
         "sharedMaterialIds": [],
         "imageQaEvidence": "sudu/data/processed/114/QA_114_EN_Q06_Q20_SHA_BOUND_DIRECT_VISUAL_20261023.json"
       },
-      "issues": [
-        "last_on_page_check_possible_continuation_or_footer"
-      ],
+      "issues": [],
       "sourcePage": 3,
       "questionProvenance": {
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUucGRm",
@@ -2489,13 +2525,32 @@
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUtc3RhbmRhcmQucGRm",
         "officialPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
         "extractMethod": "direct_official_answer_page_visual_with_original_pdf_text_gap",
-        "independentVisualVerification": false,
+        "independentVisualVerification": true,
         "officialImageVisualCandidate": "A",
         "officialAnswerPageWebp": "sudu/data/original/114/00-E-answers/p001-ebd3940a54-v2-w1400-q66.webp",
         "officialAnswerPageWebpSha256": "a1725a12c39ad748ebc38a0dab878836f59be4352da3fffa10d3cecb6a07d863",
         "officialCorrectionsChecked": false
       },
-      "imageQaStatus": "PASS"
+      "imageQaStatus": "PASS",
+      "textQaStatus": "PASS",
+      "officialFinalAnswer": "A",
+      "officialCorrectionChecked": true,
+      "textQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-15-ocr-publisher-20261201.json",
+        "evidenceSha256": "dee0f9d708b63332fa7c691b69cb7f822821a7b2bdfdb089858c5d484cf62cca",
+        "questionRevision": "f918c1054897a10496bea35958f7cbeefe7d0b6b5d8b8a110632f66711d31c51",
+        "sourceImageSha256": "51b265b41dde351f307310a16247b390fc97e9102c026082324cb22d07e965cb"
+      },
+      "officialFinalQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-15-official-publisher-20261201.json",
+        "evidenceSha256": "f2907c0ad7045da5440e357105e374f361c185fd7f68fe17928fcd7143f3739e",
+        "answerPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
+        "finalCorrectionsReviewed": true
+      }
     },
     {
       "schemaVersion": 1,
@@ -2677,22 +2732,20 @@
         "But who finally switched it off?",
         "Then who came up with it first?",
         "Who bought the first light bulb anyway?",
-        "So who did he really invite to his home?\n\n\n\n\n\n\n-4-\n\n114 年四技                                              第5 頁\n英文 共同科目                                      共 12 頁   公告試題僅供參考\n\nⅢ. 綜合測驗：以下兩篇短文，共有8 個空格，為第21 至28 題，每題有四個選項，\n       請依各篇短文文意，選出一個最適合該空格的答案。\n\n▲ 下篇短文共有4 個空格，為第21 － 24 題，請依短文文意，選出一個最適合該\n  空格的答案。\n\n        Taiwan won 43 awards, including two golds, at the 47th WorldSkills Competition hosted by\n    France in September 2024. About 1,400 students competed in over 60 skill categories  21   robotics,\n    carpentry, and refrigeration and air conditioning. Taiwan’s competitors Tsai Yun-rong ( 蔡昀融 )\n    and Chen Sz-yuan ( 陳思源 ) won the top awards in cabinetmaking, and refrigeration and air\n    conditioning, respectively. Tsai said he dedicated many hours of study and practice to his skills.\n    Encouraged  22   his father, Tsai tried woodworking in kindergarten. Since junior high school,\n    he has spent 12 hours every day in the carpentry workshop to improve his skills. As for Chen, he\n    emphasized the importance of hands-on training. Chen joined a training program in refrigeration\n    and air conditioning at the age of 15, and  23   the six-month course when most people dropped\n     out. The two winners are clear examples of learning by doing. They develop their skills through\n     direct experience and  24   over a long period of time. The competition, also known as “Skills\n    Olympics,” provides a global stage for young people to demonstrate their talents."
+        "So who did he really invite to his home?"
       ],
       "answer": "B",
       "answerMatched": true,
-      "answerVerified": false,
-      "questionVerified": false,
-      "reviewStatus": "needs_review",
+      "answerVerified": true,
+      "questionVerified": true,
+      "reviewStatus": "SOURCE_VERIFIED_PENDING_INDEPENDENT_AI_AND_EMITTED_UI",
       "sharedMaterialIds": [],
       "assets": {
         "singleQuestionWebp": "sudu/data/processed/114/webp-v1/00-E/114-00-E-20.webp",
         "sharedMaterialIds": [],
         "imageQaEvidence": "sudu/data/processed/114/QA_114_EN_Q06_Q20_SHA_BOUND_DIRECT_VISUAL_20261023.json"
       },
-      "issues": [
-        "last_on_page_check_possible_continuation_or_footer"
-      ],
+      "issues": [],
       "sourcePage": 4,
       "questionProvenance": {
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUucGRm",
@@ -2705,9 +2758,28 @@
         "officialPdf": "https://web1.tcte.edu.tw/EXAM/114_4y/downloader.php?obj=MTE0LTR5LTAwLWUtc3RhbmRhcmQucGRm",
         "officialPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
         "extractMethod": "pymupdf_official_pdf_text",
-        "independentVisualVerification": false
+        "independentVisualVerification": true
       },
-      "imageQaStatus": "PASS"
+      "imageQaStatus": "PASS",
+      "textQaStatus": "PASS",
+      "officialFinalAnswer": "B",
+      "officialCorrectionChecked": true,
+      "textQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-20-ocr-publisher-20261201.json",
+        "evidenceSha256": "c5bebe84bb681f04b271643c8e38019514c677e1385c6bf52d027a109c9e52b6",
+        "questionRevision": "532b30064b313e2da787709301092349258d495f1367c3550cfd57762ce936d1",
+        "sourceImageSha256": "d734a051d0c02e76ec26f44537520fd252ccd20dd17ad20daf9aa62f1ba6e3f5"
+      },
+      "officialFinalQaEvidence": {
+        "reviewer": "ROLE A Work source inspector; not independent ROLE E",
+        "reviewedAt": "2026-12-01",
+        "evidencePath": "sudu/data/processed/114/review-evidence/114-00-E-20-official-publisher-20261201.json",
+        "evidenceSha256": "354c48089685af189f0fa1d4dba4743e0853b1cbadb0143eca359e19c980f8a1",
+        "answerPdfSha256": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
+        "finalCorrectionsReviewed": true
+      }
     },
     {
       "schemaVersion": 1,

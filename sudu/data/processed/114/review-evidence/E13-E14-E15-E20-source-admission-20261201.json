@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-A-114-E13-E14-E15-E20-20261201-01",
+  "baseSourceCommit": "c0946895eade3438ebf231d88e29bd788cebf774",
+  "officialPdfsFreshlyDownloadedAndRehashed": {
+    "question": "1b1768452e5870d1a746f09e4d5583c7b166a2888ef632532ad4466364ff1dcf",
+    "answer": "ebd3940a54b7059173e1fc7add3df75b59620f7efad93cf822b3ffa72d95b325",
+    "notice": "79040d0ebfca3d4800fe63898f0b09e38151cd47c90401197af53d6cefa53cbc"
+  },
+  "officialOriginalPageSha256": {
+    "3": "51b265b41dde351f307310a16247b390fc97e9102c026082324cb22d07e965cb",
+    "4": "d734a051d0c02e76ec26f44537520fd252ccd20dd17ad20daf9aa62f1ba6e3f5"
+  },
+  "officialAnswerImageSha256": "a1725a12c39ad748ebc38a0dab878836f59be4352da3fffa10d3cecb6a07d863",
+  "questions": {
+    "114-00-E-13": {
+      "G2": "sudu/data/processed/114/review-evidence/114-00-E-13-ocr-publisher-20261201.json",
+      "G2Sha256": "71716d01bbd1910e06a8c1a699a3cb2df5a2b10a60ec6f2963774c08ebe1d34a",
+      "G3": "sudu/data/processed/114/review-evidence/114-00-E-13-official-publisher-20261201.json",
+      "G3Sha256": "883a457e0025f24672fbc09547b9ca71a13df5531d608583890b062755c72b2e",
+      "questionRevision": "074fb9847eda936d31dfd4503f3a7a12cbde9f89ddc888957d8eba4f17fa746c",
+      "originalWebpSha256": "81f4487c4012456b4f1c3449aa388f16d12de19b72cc844ae6b6269be76e9be7"
+    },
+    "114-00-E-14": {
+      "G2": "sudu/data/processed/114/review-evidence/114-00-E-14-ocr-publisher-20261201.json",
+      "G2Sha256": "9f372e3342973cae774d0a1f23da840fc7d9501d2918579a0d298d85826cd455",
+      "G3": "sudu/data/processed/114/review-evidence/114-00-E-14-official-publisher-20261201.json",
+      "G3Sha256": "8a05125656679a1c70329076c060664a6400e01e3ba441d012d54e3fc7764111",
+      "questionRevision": "6164a310c7d38229aaaf52df678121ee88f6242cf6611310badfb5b1b46714dd",
+      "originalWebpSha256": "388773561e436315452bdf0c28c792efa0983eb25538e8b3119926cd338f3a94"
+    },
+    "114-00-E-15": {
+      "G2": "sudu/data/processed/114/review-evidence/114-00-E-15-ocr-publisher-20261201.json",
+      "G2Sha256": "dee0f9d708b63332fa7c691b69cb7f822821a7b2bdfdb089858c5d484cf62cca",
+      "G3": "sudu/data/processed/114/review-evidence/114-00-E-15-official-publisher-20261201.json",
+      "G3Sha256": "f2907c0ad7045da5440e357105e374f361c185fd7f68fe17928fcd7143f3739e",
+      "questionRevision": "f918c1054897a10496bea35958f7cbeefe7d0b6b5d8b8a110632f66711d31c51",
+      "originalWebpSha256": "16b4efd7b6aea92cd8b2c734e109989f0844a111273100753f030ba2f0032b04"
+    },
+    "114-00-E-20": {
+      "G2": "sudu/data/processed/114/review-evidence/114-00-E-20-ocr-publisher-20261201.json",
+      "G2Sha256": "c5bebe84bb681f04b271643c8e38019514c677e1385c6bf52d027a109c9e52b6",
+      "G3": "sudu/data/processed/114/review-evidence/114-00-E-20-official-publisher-20261201.json",
+      "G3Sha256": "354c48089685af189f0fa1d4dba4743e0853b1cbadb0143eca359e19c980f8a1",
+      "questionRevision": "532b30064b313e2da787709301092349258d495f1367c3550cfd57762ce936d1",
+      "originalWebpSha256": "f8699901c5b3de551c8cd870419c9ede5982402b76a9db3c9d52ea7c183c416b"
+    }
+  },
+  "rows": 205,
+  "columns": 7,
+  "other201CanonicalAndCompleteSqliteRowsUnchanged": true,
+  "e11FreezeUnchanged": true,
+  "all115TrackedDataUnchanged": true,
+  "originalWebPsUnchanged": true,
+  "newReady": false,
+  "newLive": false,
+  "formalG8": false,
+  "G6": "NOT_EXECUTED",
+  "G7": "NOT_EXECUTED",
+  "trustedE": false,
+  "sourceBankSha256": "840159ad0a354dffd4d2010a032ddfb707037f2831c35f9bf573dd5a6bd2b79a",
+  "dbSha256": "070db3077326f38ee951436e635b859e85a671bdc12fb62e9eebbf3fe277754a"
+}
