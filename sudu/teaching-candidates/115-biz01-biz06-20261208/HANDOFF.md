@@ -17,3 +17,7 @@
 
 ## 最小下一步
 ROLE E：針對 01、06 獨立核對原圖及四選項解說，另先裁決 03 和 01④ 的語意歧義；ROLE A：收 08 完整圖像 G1／G2／官答 G3；ROLE D：對通過 E 的 exact source / teaching SHA 做 8x2；MASTER：唯有現行正式政策與信任證據齊全才發布。既有 115 五題及 114 題庫不改。
+
+## 115 專一 50 題官方答案逐格再比對
+本輪從原始官答 WebP 圖片逐列檢視 01–50 共50個答案格，對照相同題號的現行 QA questions.json 及獨立保存的 01–10/11–50 原圖 QA 台帳，**50/50 一致，零字母差異**。逐題紀錄：sudu/teaching-candidates/115-biz01-biz06-20261208/115-09-1-01-50-OFFICIAL-IMAGE-ANSWER-RECHECK.json。
+此只代表官方印刷答案的影像比對，不代表另完成50題盲解、四選項教學或正式 G3；student-ready 不變，所有候選仍為 NO RELEASE。
