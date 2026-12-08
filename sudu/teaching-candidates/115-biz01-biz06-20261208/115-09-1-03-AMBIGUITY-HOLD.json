@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-B-115-BIZ01-BIZ06-ANSWER-OPTIONS-20261208-01",
+  "questionId": "115-09-1-03",
+  "status": "HOLD_POTENTIAL_OPTION_SEMANTIC_AMBIGUITY__NO_TEACHING_PASS",
+  "source": {
+    "qaCommit": "cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab",
+    "questionBankGitBlob": "7abb956b6b4beee49513f8f8304a2d15199eb5e2",
+    "question": "小華創辦了一家提供個人化營養諮詢服務的新創 SOHO 工作室—「好食光」，並受邀參\n  加新創企業博覽會，和其他創業者交流「好食光」的經營理念及服務。他認為臺灣高齡\n  化社會所衍生出的保健營養商機，會讓「好食光」的諮詢服務成為現代人生活不可或缺\n  的好夥伴。根據敘述，下列何者正確？",
+    "options": [
+      "好食光工作室屬於資訊 SOHO 工作型態",
+      "好食光看中潛藏在災害風險的商業機會",
+      "小華和其他創業者交流，屬於人際關係維繫者角色",
+      "當其他企業推出類似服務，則會增加好食光的經營風險"
+    ],
+    "image": "sudu/data/processed/115/webp-v2/09-1/115-09-1-03.webp",
+    "imageSha256": "b0720a8d88dabeaba5e8dc9450bf14eef27de3f45dc6a4459465047d8bdca55a",
+    "imageBytesRehashedThisRun": true,
+    "imageVisualQa": "PASS"
+  },
+  "official": {
+    "answerPrinted": "C",
+    "officialNoObjection": true,
+    "officialPdfSha256": "b492e931f1947f906df5b214c3f8e823bee58fedb8cfc7c619ea533ac6cd9f2d",
+    "officialAnswerImageSha256": "58b27b8b03e3a9a7fd7ed0edd9fcab916e51fa98d01c0509f74c38e2de4b37c9"
+  },
+  "interpretation": {
+    "C": "與其他創業者交流，可能符合企業家之人際關係聯繫者角色，支持官方 C。",
+    "D": "另一企業推出類似個人化營養服務，依一般競爭風險概念可能增加『好食光』經營風險；從原文字面難直接判錯。",
+    "concern": "不能為符合官方C，臆造D完全錯誤的教學理由；需核對課綱／官方研討會答案說明或原命題區分，而非自動將C/D列成唯一/複數正解。",
+    "correctionPolicy": "KEEP_OFFICIAL_C_UNCHANGED; DO_NOT_RELEASE_STUDENT; E_REVIEW_WANTED"
+  },
+  "answerMismatchStatus": "OFFICIAL_C_AND_REASONED_D_PLAUSIBLE_NOT_A_CONFIRMED_AI_ALTERNATIVE_KEY",
+  "studentReleaseApproved": false,
+  "deploy": false,
+  "blockers": [
+    "DISTINCT_SUBSTANTIVE_CONTENT_REVIEW_REQUIRED",
+    "QUESTION_SEMANTIC_AMBIGUITY_NOT_RESOLVED"
+  ]
+}

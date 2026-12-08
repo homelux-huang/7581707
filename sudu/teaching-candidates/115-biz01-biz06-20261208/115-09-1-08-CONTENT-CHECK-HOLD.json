@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-B-115-BIZ01-BIZ06-ANSWER-OPTIONS-20261208-01",
+  "questionId": "115-09-1-08",
+  "auditRole": "SECONDARY_CONTENT_CALCULATION_CHECK_NOT_FORMAL_ROLE_E",
+  "status": "CONTENT_MATH_AND_OPTION_LOGIC_PASS__SOURCE_AND_FORMAL_E_HOLD",
+  "reviewedExistingAuthorCandidate": {
+    "pr": 122,
+    "commit": "efdcf87a0154fce142b6258c4445cf7c79d84039",
+    "candidateGitBlobSha1": "3ea2d6474c4f2ea5c9edb9bdf0dc3e92a026870f",
+    "sourceQuestionTextAndOptionsUnchanged": true,
+    "candidateQuestionSha": "a286d82c528b549163eecd362701f2f7ceb09e5d75fc77c74cb67ed001f3f85b"
+  },
+  "currentSource": {
+    "qaCommit": "cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab",
+    "questionBankGitBlob": "7abb956b6b4beee49513f8f8304a2d15199eb5e2",
+    "originalQuestion": "甲公司 2025 年的流動比率為 1.5，若該公司的流動負債為$100,000，應收帳款為$20,000，\n  存貨為$15,000，預付款項為$5,000；乙公司2025 年的銷貨收入$1,005,000，銷貨退回\n  $5,000，銷貨成本$200,000，應收帳款週轉率為5 次。上述①甲公司的酸性測驗比率、\n  ②乙公司的平均應收帳款，依序何者正確？",
+    "originalOptions": [
+      "① 1.1、②$160,000",
+      "① 1.1、②$200,000",
+      "① 1.3、②$160,000",
+      "① 1.3、②$200,000"
+    ],
+    "imagePath": "sudu/data/processed/115/webp-v2/09-1/115-09-1-08.webp",
+    "imageSha256": "567575ca2f6eac12b57117375501b1ac79a6a547f447f2a7a86e13f09611e6d5",
+    "imageBytesRehashedThisRun": true,
+    "individualVisualQa": "PENDING_INDIVIDUAL_VISUAL_QA",
+    "originalAnswerCandidate": "D"
+  },
+  "official": {
+    "directImagePrintedAnswer": "D",
+    "sourcePdfSha256": "b492e931f1947f906df5b214c3f8e823bee58fedb8cfc7c619ea533ac6cd9f2d",
+    "sourceImageSha256": "58b27b8b03e3a9a7fd7ed0edd9fcab916e51fa98d01c0509f74c38e2de4b37c9",
+    "officialNoObjection": true,
+    "formalG3AdmissionClaimed": false
+  },
+  "calculationCheck": {
+    "givenOnly": [
+      "甲流動比率 1.5",
+      "甲流動負債 100000 元",
+      "甲存貨 15000 元",
+      "甲預付款 5000 元",
+      "乙銷貨收入 1005000 元",
+      "乙銷貨退回 5000 元",
+      "乙應收帳款週轉率 5 次"
+    ],
+    "steps": [
+      "甲流動資產=1.5×100000=150000 元",
+      "甲速動資產=150000-15000-5000=130000 元",
+      "甲酸性測驗比率=130000/100000=1.3 倍",
+      "乙銷貨淨額=1005000-5000=1000000 元",
+      "乙平均應收帳款=1000000/5=200000 元",
+      "回代驗算：1000000/200000=5 次，甲 130000/100000=1.3 倍"
+    ],
+    "optionResults": {
+      "A": {
+        "first": "WRONG 1.1",
+        "second": "WRONG 160000",
+        "teacher": "兩項都錯：速動資產不是11萬；乙若平均16萬，100萬/16萬=6.25次而非5次。",
+        "elementary": "前面算小了，後面也算錯了。"
+      },
+      "B": {
+        "first": "WRONG 1.1",
+        "second": "CORRECT 200000",
+        "teacher": "平均應收20萬對，但甲酸性測驗比率應1.3非1.1。",
+        "elementary": "第二個數字對，第一個數字錯。"
+      },
+      "C": {
+        "first": "CORRECT 1.3",
+        "second": "WRONG 160000",
+        "teacher": "比率1.3對，但平均應收應20萬，16萬回代變6.25次。",
+        "elementary": "第一個對，第二個太小，算回去不符合題目的5次。"
+      },
+      "D": {
+        "first": "CORRECT 1.3",
+        "second": "CORRECT 200000",
+        "teacher": "兩個值均符合題目且回代成功。",
+        "elementary": "兩個答案都算對了。"
+      }
+    },
+    "officialAnswerAgreement": true,
+    "newBlindSolveClaimed": false,
+    "sourceAlreadyKnownBeforeThisAudit": true,
+    "fullCalculationRequired": true,
+    "calculationCardMustRenderAfterRelease": true
+  },
+  "blockers": [
+    "AUTHOR_CANDIDATE_ALREADY_EXISTS_DO_NOT_REWRITE",
+    "IMAGE_VISUAL_QA_SOURCE_PENDING",
+    "FORMAL_G2_G3_NEED_DISTINCT_EVIDENCE",
+    "FORMAL_PLATFORM_ROLE_E_IDENTITY_UNVERIFIED",
+    "G6_G7_G8_NOT_EXECUTED"
+  ],
+  "studentReleaseApproved": false,
+  "deploy": false
+}
