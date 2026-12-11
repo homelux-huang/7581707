@@ -32,6 +32,59 @@ class FrozenE11TeachingTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(),raw)
 
 
+@unittest.skipUnless(os.environ.get("SUDU_PR14_FROZEN_SOURCE"),
+                     "explicit frozen PR14 QA checkout required")
+class FrozenVisualCorpusTests(unittest.TestCase):
+    def test_all_pinned_legacy_reports_and_real_batch_images(self):
+        root = Path(os.environ["SUDU_PR14_FROZEN_SOURCE"]).resolve()
+        expected = {
+            "sudu/data/processed/114/QA_114_EN_Q06_Q20_SHA_BOUND_DIRECT_VISUAL_20261023.json": 15,
+            "sudu/data/processed/115/QA_115_C_Q06_Q11_15_DIRECT_VISUAL_20261023.json": 7,
+            "sudu/data/processed/114/VISUAL_QA_BATCH_01_2026-10-22.json": 9,
+            "sudu/data/processed/115/VISUAL_QA_BATCH_03_2026-10-22.json": 2,
+            "sudu/DEMO_VISUAL_QA.md": 30,
+            "sudu/data/processed/115/VISUAL_QA_2026-10-22.json": 46,
+            "sudu/data/processed/115/VISUAL_QA_2026-10-22_B2.json": 60,
+        }
+        found = {ref: [] for ref in expected}
+        for year in (114, 115):
+            manifest = v.read(root / f"sudu/data/processed/{year}/webp-manifest.json")
+            shared = manifest["sharedMaterialCrops"]
+            if isinstance(shared, dict):
+                shared = list(shared.values())
+            for item in manifest["items"] + shared:
+                ref = (item.get("visualReviewEvidence") or {}).get("reference")
+                if ref in found:
+                    found[ref].append(item)
+        for ref, count in expected.items():
+            with self.subTest(reference=ref):
+                rows = found[ref]
+                self.assertEqual(len(rows), count)
+                ids = [item.get("questionId") or item.get("sharedMaterialId") for item in rows]
+                self.assertEqual(len(set(ids)), count)
+                passed = []
+                for item, qid in zip(rows, ids):
+                    with self.subTest(qid=qid):
+                        self.assertEqual(item["qaStatus"], "PASS")
+                        self.assertTrue(v.visual_certificate(root, item, qid), (ref, qid))
+                        passed.append(qid)
+                self.assertEqual(len(passed), count)
+                print(f"FROZEN VISUAL CORPUS {ref}: {len(passed)}/{count} PASS")
+        self.assertEqual(sum(expected.values()), 169)
+        aliases = set()
+        for ref in list(expected)[:2]:
+            document = v.read(root / ref)
+            for row in document.get("items", []) + document.get("sharedMaterials", []):
+                criteria = row["criteria"]
+                for complete, isolated in (
+                        ("complete_stem", "no_neighboring_question"),
+                        ("complete_stem", "no_other_question"),
+                        ("shared_passage_both_sections_complete", "no_adjacent_question")):
+                    if criteria.get(complete) is True and criteria.get(isolated) is True:
+                        aliases.add((complete, isolated))
+        self.assertEqual(len(aliases), 3)
+
+
 class VerifiedPublicationTests(unittest.TestCase):
     def setUp(self):
         self.q = {
@@ -131,28 +184,118 @@ class VerifiedPublicationTests(unittest.TestCase):
         self.assertFalse(v.teaching_complete(self.q,"經濟學","B"))
 
     def test_image_preview_certificate_is_not_answer_qa(self):
-        import hashlib, json
+        from unittest.mock import patch
         with tempfile.TemporaryDirectory() as td:
-            root=Path(td)
-            path=root/"sudu/data/processed/114/visual-review.json"
-            path.parent.mkdir(parents=True)
-            record={"questionId":"114-00-C-02","webpSha256":"f"*64,
-                    "webpPath":"sudu/data/processed/114/webp-v1/00-C/114-00-C-02.webp",
-                    "result":"PASS"}
-            path.write_text(json.dumps({"records":[record]}))
-            item={"sha256":"f"*64,"output":record["webpPath"],
-                  "visualReviewEvidence":{"reference":str(path.relative_to(root)),
-                                          "reviewedSha256":"f"*64}}
-            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
-            record["result"]="PENDING"
-            path.write_text(json.dumps({"records":[record]}))
-            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
-            record["result"]="PASS"
-            path.write_text(json.dumps({"records":[record]}))
-            item["visualReviewEvidence"]["referenceSha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
-            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
-            item["visualReviewEvidence"]["referenceSha256"]="0"*64
-            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
+            root = Path(td)
+            rel = "sudu/data/processed/114/visual-review.json"
+            path = root / rel
+            qid = "114-00-C-02"
+            image = {
+                "sourcePagePath": "sudu/data/original/114/00-C/page.webp",
+                "reviewedWebpPath": f"sudu/data/processed/114/webp-v1/00-C/{qid}.webp",
+                "cropPixels": [90, 150, 1310, 480],
+            }
+            self._real_visual_fixture(root, image)
+            record = {"questionId": qid, "result": "PASS",
+                      "webpPath": image["reviewedWebpPath"],
+                      "webpSha256": image["reviewedWebpSha256"],
+                      "sourcePagePath": image["sourcePagePath"],
+                      "sourceSha256": image["sourcePageSha256"],
+                      "cropPixels": image["cropPixels"]}
+            path.write_text(json.dumps({"year": 114, "records": [record]}))
+            raw = path.read_bytes()
+            pinned = hashlib.sha256(raw).hexdigest()
+            item = {"sha256": record["webpSha256"], "output": record["webpPath"],
+                    "source": record["sourcePagePath"], "sourceSha256": record["sourceSha256"],
+                    "crop": record["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [1220, 330], "visualReviewEvidence": {
+                        "reference": rel, "reviewedSha256": record["webpSha256"]}}
+            self.assertFalse(v.visual_certificate(root, item, qid))
+            item["visualReviewEvidence"]["referenceSha256"] = pinned
+            self.assertFalse(v.visual_certificate(root, item, qid))
+            # A synthetic pin is unit-test-only; the real pins are exercised
+            # by FrozenVisualCorpusTests against the exact frozen QA checkout.
+            with patch.dict(v._HISTORICAL_LEGACY_RECORDS, {rel: pinned}):
+                self.assertTrue(v.visual_certificate(root, item, qid))
+                item["visualReviewEvidence"].pop("referenceSha256")
+                self.assertTrue(v.visual_certificate(root, item, qid))
+                for field in ("source", "sourceSha256", "crop"):
+                    bad = copy.deepcopy(item)
+                    bad.pop(field)
+                    self.assertFalse(v.visual_certificate(root, bad, qid))
+                for field, value in (("sourceSha256", "0"*64),
+                                     ("crop", [90, 151, 1310, 481]),
+                                     ("outputSize", [1220, 331])):
+                    bad = copy.deepcopy(item)
+                    bad[field] = value
+                    self.assertFalse(v.visual_certificate(root, bad, qid))
+                other = path.with_name("new.json")
+                other.write_bytes(raw)
+                bad = copy.deepcopy(item)
+                bad["visualReviewEvidence"]["reference"] = str(other.relative_to(root))
+                self.assertFalse(v.visual_certificate(root, bad, qid))
+                item["visualReviewEvidence"]["referenceSha256"] = "0"*64
+                self.assertFalse(v.visual_certificate(root, item, qid))
+                changed = {**record, "result": "PENDING"}
+                path.write_text(json.dumps({"year": 114, "records": [changed]}))
+                changed_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                item["visualReviewEvidence"]["referenceSha256"] = changed_hash
+                self.assertFalse(v.visual_certificate(root, item, qid))
+                with patch.dict(v._HISTORICAL_LEGACY_RECORDS, {rel: changed_hash}):
+                    self.assertFalse(v.visual_certificate(root, item, qid))
+                path.write_bytes(raw)
+                item["visualReviewEvidence"]["referenceSha256"] = pinned
+                self.assertTrue(v.visual_certificate(root, item, qid))
+
+    def test_visual_certificate_rejects_duplicate_json_keys_at_any_depth(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rel = "sudu/data/processed/115/evidence.json"
+            path = root / rel
+            qid = "115-00-C-06"
+            row = {"questionId": qid, "result": "PASS",
+                   "sourcePagePath": "sudu/data/original/115/00-C/page.webp",
+                   "reviewedWebpPath": f"sudu/data/processed/115/webp-v2/00-C/{qid}.webp",
+                   "cropPixels": [90, 150, 1310, 480],
+                   "criteria": {"complete_stem": True, "no_other_question": True}}
+            self._real_visual_fixture(root, row)
+            doc = {"year": 115, "reviewer": "unit test", "reviewedAt": "2026-10-23",
+                   "items": [row], "sharedMaterials": []}
+            raw = json.dumps(doc)
+            item = {"sha256": row["reviewedWebpSha256"], "output": row["reviewedWebpPath"],
+                    "source": row["sourcePagePath"], "sourceSha256": row["sourcePageSha256"],
+                    "crop": row["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [1220, 330], "visualReviewEvidence": {
+                        "reference": rel, "reviewedSha256": row["reviewedWebpSha256"]}}
+            def check(payload, expected):
+                path.write_text(payload)
+                item["visualReviewEvidence"]["referenceSha256"] = hashlib.sha256(
+                    path.read_bytes()).hexdigest()
+                self.assertEqual(v.visual_certificate(root, item, qid), expected)
+            check(raw, True)
+            for key, good_value, bad_value in (
+                    ("items", [row], [{**row, "result": "FAIL"}]),
+                    ("sharedMaterials", [], []),
+                    ("year", 115, 114),
+                    ("questionId", qid, "115-00-C-07"),
+                    ("result", "PASS", "FAIL"),
+                    ("criteria", row["criteria"], {"complete_stem": False}),
+                    ("complete_stem", True, False)):
+                original = json.dumps(key) + ": " + json.dumps(good_value)
+                other = json.dumps(key) + ": " + json.dumps(bad_value)
+                self.assertIn(original, raw)
+                for pair in (other + ", " + original, original + ", " + other):
+                    with self.subTest(key=key, pair_order=pair[:70]):
+                        check(raw.replace(original, pair, 1), False)
+            check(raw[:-1] + ', "extra": {"x": 1, "x": 1}}', False)
+            check(raw.replace('"result": "PASS"',
+                              '"result": "FAIL", "res\\u0075lt": "PASS"', 1), False)
+            # Preserve the original mixed-schema and wrong-key collision negatives.
+            check(json.dumps({**doc, "records": [{"questionId": qid, "result": "FAIL"}]}), False)
+            check(json.dumps({**doc, "sharedMaterials": [{**row, "result": "FAIL"}]}), False)
+            check(json.dumps({**doc, "items": [{**row, "sharedMaterialId": qid}]}), False)
+            check(json.dumps({**doc, "items": [{**row, "result": "FAIL"}]}), False)
+            check(raw, True)
 
     def _real_visual_fixture(self, root, row):
         from PIL import Image

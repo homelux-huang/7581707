@@ -419,6 +419,30 @@ _HISTORICAL_VISUAL_REPORTS = {
     "sudu/data/processed/115/VISUAL_QA_2026-10-22_B2.json":
         "9a28eefef299d2b50f81c623cd4316b51f0091c0ecb705055c8bf12ba1815aa5",
 }
+# Exact legacy reports from frozen QA cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab.
+# Pin the actual file bytes even when an old manifest has no reference hash.
+_HISTORICAL_LEGACY_RECORDS = {
+    "sudu/data/processed/114/VISUAL_QA_BATCH_01_2026-10-22.json":
+        "138fd565d64d4915b0a18bdc4e94d4d96ff75bf34d439f148492f7d050a3e5cd",
+    "sudu/data/processed/115/VISUAL_QA_BATCH_03_2026-10-22.json":
+        "6ea18c9ce3517c20305f79dfa8dc41b25bc213ce9e7b6070cf1bb80fd69999df",
+}
+
+
+def _visual_unique_object(pairs):
+    """Reject duplicate JSON keys at every object depth before schema dispatch."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate visual certificate JSON key: " + key)
+        obj[key] = value
+    return obj
+
+
+def _visual_json(payload: bytes):
+    return json.loads(payload, object_pairs_hook=_visual_unique_object)
+
+
 _SHARED_VISUAL_ID = re.compile(r"(114|115)-(00-C|00-E|00-MB|09-1|09-2)-SHARED-[0-9]+(?:-[0-9]+)*")
 
 
@@ -530,7 +554,12 @@ def _historical_visual_report(source: Path, rel: str, payload: bytes, item: dict
                    if line.startswith("|") and [x.strip() for x in line.split("|")[1:-1]] == fields]
         return len(matches) == 1 and _visual_geometry(source, item, identity, {})
 
-    report = json.loads(payload)
+    try:
+        report = _visual_json(payload)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(report, dict):
+        return False
     rows = []
     shared = "-SHARED-" in identity
     field = "sharedMaterialId" if shared else "questionId"
@@ -593,16 +622,22 @@ def visual_certificate(source: Path, item: dict, identity: str) -> bool:
     if p.suffix != ".json":
         return False
     try:
-        parsed = json.loads(payload)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        parsed = _visual_json(payload)
+    except (ValueError, RecursionError):
         return False
     if not isinstance(parsed, dict):
         return False
     if "records" in parsed:
+        # Caller-supplied hashes authenticate bytes, not historical authority.
+        # Only exact admitted reports can use the legacy records schema.
+        if _HISTORICAL_LEGACY_RECORDS.get(rel) != digest(payload):
+            return False
         if any(key in parsed for key in ("items", "sharedMaterials", "questions")):
             return False
         rows = parsed["records"]
-        if shared or not isinstance(rows, list):
+        if (shared or not question or not isinstance(rows, list)
+                or type(parsed.get("year")) is not int
+                or parsed["year"] != int(question.group(1))):
             return False
         matches = [row for row in rows if isinstance(row, dict) and
                    identity in (row.get("questionId"), row.get("sharedMaterialId"))]
@@ -613,7 +648,14 @@ def visual_certificate(source: Path, item: dict, identity: str) -> bool:
             "sharedMaterialId" not in row and row.get("questionId") == identity
             and row.get("result") == "PASS" and _visual_sha(row.get("webpSha256"))
             and row.get("webpSha256") == item["sha256"] and good(row.get("webpPath"))
-            and row.get("webpPath") == item.get("output"))
+            and row.get("webpPath") == item.get("output")
+            and good(row.get("sourcePagePath"))
+            and row.get("sourcePagePath") == item.get("source")
+            and _visual_sha(row.get("sourceSha256"))
+            and row.get("sourceSha256") == item.get("sourceSha256")
+            and _visual_crop(row.get("cropPixels"))
+            and row.get("cropPixels") == item.get("crop")
+            and _visual_geometry(source, item, identity, {}))
 
     # Recognize only the batch schema, not unrelated historical report formats.
     if "questions" in parsed:
