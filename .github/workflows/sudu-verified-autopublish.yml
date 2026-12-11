@@ -1,0 +1,174 @@
+name: Automatically synchronize QA-approved 114 and 115 questions
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/sudu_verified_publish.py
+      - scripts/sudu_pages_recovery.py
+      - scripts/sudu_pages_evidence.py
+      - .github/workflows/sudu-verified-autopublish.yml
+  workflow_run:
+    workflows:
+      - Verify 7581707 official exam data quality
+      - 114 source-only WebP OCR answer and SQLite draft
+      - 115 data-only single-question WebP and OCR drafts
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+concurrency:
+  group: sudu-verified-autopublish
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == 'homelux-huang/7581707')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out latest production main without resetting user commits
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Read isolated 114/115 official QA data (no write)
+        uses: actions/checkout@v4
+        with:
+          ref: qa/114-115-official-visual-review
+          path: _source_qa
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            sudu/data/processed/114
+            sudu/data/processed/115
+            sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Decode WebP only when an entire question passed QA
+        run: python -m pip install -q pillow
+      - name: Pin source subtrees and skip updates unrelated to 114/115
+        id: snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          TREE_114="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/114')"
+          TREE_115="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/115')"
+          SIGNATURE="$(printf '%s\n%s\n' "$TREE_114" "$TREE_115" | sha256sum | cut -d' ' -f1)"
+          OLD="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("sourceTreeSignature",""))')"
+          # A stricter admission importer MUST recheck every previously
+          # approved question, even with identical QA source subtrees.
+          PUBLISHER_SHA="$(sha256sum scripts/sudu_verified_publish.py | cut -d' ' -f1)"
+          OLD_PUBLISHER_SHA="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("publisherCodeSha256",""))')"
+          echo "signature=$SIGNATURE" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git -C _source_qa rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Re-run the admission importer after schema upgrades, even when
+          # the QA branch's 114/115 source subtree did not change.
+          HAS_PREVIEW="$(python - <<'PY'
+          import json
+          from pathlib import Path
+          try:
+              data=json.load(open("sudu/data/approved/progress.json"))
+              ready=all(
+                  data.get("provenance",{}).get("certificationSchemaVersion") == "student-reviewed-batch-v1"
+                  and isinstance(data["years"][str(year)].get("imagePreviewCount"),int)
+                  and Path(f"sudu/data/approved/preview/{year}.json").is_file()
+                  and json.load(open(f"sudu/data/approved/preview/{year}.json")).get("sourceSha")
+                      == data["provenance"].get("commit")
+                  for year in (114,115)
+              )
+          except (KeyError, OSError, TypeError, ValueError):
+              ready=False
+          print("yes" if ready else "no")
+          PY
+          )"
+          if [ "$SIGNATURE" = "$OLD" ] && [ "$PUBLISHER_SHA" = "$OLD_PUBLISHER_SHA" ] && [ "$HAS_PREVIEW" = "yes" ]; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "No relevant source-data change"
+          else
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Release only SHA-pinned and independently verified question records
+        id: candidate
+        if: steps.snapshot.outputs.updated == 'true'
+        env:
+          SRC_COMMIT: ${{ steps.snapshot.outputs.commit }}
+          SRC_SIGNATURE: ${{ steps.snapshot.outputs.signature }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_sudu_verified_publish.py' -v
+          python scripts/sudu_verified_publish.py stage --source _source_qa --dest . --sha "$SRC_COMMIT" --signature "$SRC_SIGNATURE"
+          python scripts/sudu_verified_publish.py check
+          python -m scripts.sudu_pages_evidence --site . --target "$(git rev-parse HEAD)" --align-source _source_qa
+          if git diff --quiet -- sudu/data/approved && [ -z "$(git ls-files --others --exclude-standard -- sudu/data/approved)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pin candidate and emit authorized Draft PR handoff (NO RELEASE)
+        if: steps.candidate.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -A sudu/data/approved
+          # The repository forbids Actions GITHUB_TOKEN from POST /pulls.
+          # Preserve branch+SHA+artifact; an authorized connector must create PR.
+          python scripts/sudu_sync_candidate.py --artifact-dir _sync_candidate --pr-mode manual
+
+      - name: Retain pinned candidate even if token cannot create a PR
+        if: always() && steps.candidate.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-sync-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          path: _sync_candidate/
+
+      - name: Automatically recover failed, cancelled or missing same-SHA Pages release
+        # No QA data change is required to recover a previously cancelled deploy.
+        # Never duplicate or cancel a release that's currently in progress.
+        if: steps.snapshot.outputs.updated == 'false' || steps.candidate.outputs.changed == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MAIN_SHA="$(git rev-parse HEAD)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?per_page=40" \
+            > /tmp/sudu_pages_runs.json
+          LIVE_SHA="$(curl -fsS --max-time 15 "https://homelux-huang.github.io/7581707/sudu/release.json?check=$GITHUB_RUN_ID" \
+            | python -c 'import json,sys; print(json.load(sys.stdin)["commit"])' || true)"
+          DECISION="$(python scripts/sudu_pages_recovery.py --main-sha "$MAIN_SHA" --runs /tmp/sudu_pages_runs.json --live-sha "$LIVE_SHA")"
+          case "$DECISION" in
+            active)
+              echo "Pages same-SHA run is already active; no duplicate deployment."
+              ;;
+            verified)
+              echo "Pages same-SHA release completed verify_live; no retry necessary."
+              ;;
+            retry)
+              CURRENT_MAIN="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq 'select(.name == "main" and .protected == true) | .commit.sha')"
+              if [ "$MAIN_SHA" != "$CURRENT_MAIN" ]; then
+                echo "Protected main moved or is unavailable; the next schedule will re-evaluate it."
+                exit 0
+              fi
+              gh workflow run pages.yml --ref main -f target_sha="$MAIN_SHA"
+              echo "Re-dispatched existing, mandatory Pages release gate for $MAIN_SHA"
+              ;;
+            *)
+              echo "Invalid recovery decision: $DECISION" >&2
+              exit 1
+              ;;
+          esac
+
+
