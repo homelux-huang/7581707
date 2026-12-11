@@ -1,0 +1,487 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-B-115-BIZ01-BIZ06-ANSWER-OPTIONS-20261208-01",
+  "status": "ORIGINAL_OFFICIAL_PRINTED_ANSWER_IMAGE_RECHECK_MATCH_50_OF_50__NOT_FORMAL_AI_SOLVE",
+  "qaSourceCommit": "cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab",
+  "scope": "115-09-1-01 to 115-09-1-50; 25 Business and 25 Digital",
+  "method": "Visual reading of original official printed 50-question answer image, not candidate-vs-candidate field check, then compare to QA source and prior original-image ledger",
+  "officialIndex": "https://web1.tcte.edu.tw/EXAM/115_4y/",
+  "officialNotice": "4-09-1 no objections",
+  "officialOriginalAnswerPdfSha256": "b492e931f1947f906df5b214c3f8e823bee58fedb8cfc7c619ea533ac6cd9f2d",
+  "officialAnswerImagePath": "sudu/data/original/115/09-1-answers/p001-b492e931f1-v2-w1400-q66.webp",
+  "officialAnswerImageSha256DirectlyRecalculated": "58b27b8b03e3a9a7fd7ed0edd9fcab916e51fa98d01c0509f74c38e2de4b37c9",
+  "officialAnswerImageGitBlobSha1": "505088dc4344cf0ddb1b8152227461bab60020fc",
+  "note": "No new official PDF redownload, no independent first solve, no official G3 gate override. No release.",
+  "printedSequenceByTen": [
+    "DCCBDBBDAD",
+    "BACBADAABA",
+    "CCCDDAADDC",
+    "CCACAADDCB",
+    "CBDDDBBAAB"
+  ],
+  "summary": {
+    "expected": 50,
+    "compared": 50,
+    "matchingOfficialAndSource": 50,
+    "mismatches": 0,
+    "newIndependentSolves": 0,
+    "newG3FormalApprovals": 0,
+    "newStudentReleaseApprovals": 0
+  },
+  "records": [
+    {
+      "questionId": "115-09-1-01",
+      "subject": "商業概論",
+      "questionNumber": 1,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-02",
+      "subject": "商業概論",
+      "questionNumber": 2,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-03",
+      "subject": "商業概論",
+      "questionNumber": 3,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-04",
+      "subject": "商業概論",
+      "questionNumber": 4,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-05",
+      "subject": "商業概論",
+      "questionNumber": 5,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-06",
+      "subject": "商業概論",
+      "questionNumber": 6,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-07",
+      "subject": "商業概論",
+      "questionNumber": 7,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-08",
+      "subject": "商業概論",
+      "questionNumber": 8,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-09",
+      "subject": "商業概論",
+      "questionNumber": 9,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-10",
+      "subject": "商業概論",
+      "questionNumber": 10,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-11",
+      "subject": "商業概論",
+      "questionNumber": 11,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-12",
+      "subject": "商業概論",
+      "questionNumber": 12,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-13",
+      "subject": "商業概論",
+      "questionNumber": 13,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-14",
+      "subject": "商業概論",
+      "questionNumber": 14,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-15",
+      "subject": "商業概論",
+      "questionNumber": 15,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-16",
+      "subject": "商業概論",
+      "questionNumber": 16,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-17",
+      "subject": "商業概論",
+      "questionNumber": 17,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-18",
+      "subject": "商業概論",
+      "questionNumber": 18,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-19",
+      "subject": "商業概論",
+      "questionNumber": 19,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-20",
+      "subject": "商業概論",
+      "questionNumber": 20,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-21",
+      "subject": "商業概論",
+      "questionNumber": 21,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-22",
+      "subject": "商業概論",
+      "questionNumber": 22,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-23",
+      "subject": "商業概論",
+      "questionNumber": 23,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-24",
+      "subject": "商業概論",
+      "questionNumber": 24,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-25",
+      "subject": "商業概論",
+      "questionNumber": 25,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-26",
+      "subject": "數位科技",
+      "questionNumber": 26,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-27",
+      "subject": "數位科技",
+      "questionNumber": 27,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-28",
+      "subject": "數位科技",
+      "questionNumber": 28,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-29",
+      "subject": "數位科技",
+      "questionNumber": 29,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-30",
+      "subject": "數位科技",
+      "questionNumber": 30,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-31",
+      "subject": "數位科技",
+      "questionNumber": 31,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-32",
+      "subject": "數位科技",
+      "questionNumber": 32,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-33",
+      "subject": "數位科技",
+      "questionNumber": 33,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-34",
+      "subject": "數位科技",
+      "questionNumber": 34,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-35",
+      "subject": "數位科技",
+      "questionNumber": 35,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-36",
+      "subject": "數位科技",
+      "questionNumber": 36,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-37",
+      "subject": "數位科技",
+      "questionNumber": 37,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-38",
+      "subject": "數位科技",
+      "questionNumber": 38,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-39",
+      "subject": "數位科技",
+      "questionNumber": 39,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-40",
+      "subject": "數位科技",
+      "questionNumber": 40,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-41",
+      "subject": "數位科技",
+      "questionNumber": 41,
+      "printedOfficialAnswer": "C",
+      "sourceCandidateAnswer": "C",
+      "existingOfficialVisualQaAnswer": "C",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-42",
+      "subject": "數位科技",
+      "questionNumber": 42,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-43",
+      "subject": "數位科技",
+      "questionNumber": 43,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-44",
+      "subject": "數位科技",
+      "questionNumber": 44,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-45",
+      "subject": "數位科技",
+      "questionNumber": 45,
+      "printedOfficialAnswer": "D",
+      "sourceCandidateAnswer": "D",
+      "existingOfficialVisualQaAnswer": "D",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-46",
+      "subject": "數位科技",
+      "questionNumber": 46,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-47",
+      "subject": "數位科技",
+      "questionNumber": 47,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-48",
+      "subject": "數位科技",
+      "questionNumber": 48,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-49",
+      "subject": "數位科技",
+      "questionNumber": 49,
+      "printedOfficialAnswer": "A",
+      "sourceCandidateAnswer": "A",
+      "existingOfficialVisualQaAnswer": "A",
+      "matchedBoth": true
+    },
+    {
+      "questionId": "115-09-1-50",
+      "subject": "數位科技",
+      "questionNumber": 50,
+      "printedOfficialAnswer": "B",
+      "sourceCandidateAnswer": "B",
+      "existingOfficialVisualQaAnswer": "B",
+      "matchedBoth": true
+    }
+  ],
+  "independentRoleEVerified": false,
+  "blindSolvePerformed": false,
+  "studentReleaseApproved": false,
+  "deploy": false
+}

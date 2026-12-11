@@ -1,0 +1,30 @@
+name: Review 115 business answer and four-option teaching candidates (NO RELEASE)
+on:
+  push:
+    branches:
+      - teaching/115-biz01-biz06-content-candidates-20261208
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  draft-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check original source bindings, official image answer, four options, calculations and HOLD
+        run: |
+          python -m unittest discover -s tests -p 'test_115_biz_answer_teaching_20261208.py' -v
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          a=Path('sudu/teaching-candidates/115-biz01-biz06-20261208')
+          for p in a.glob('*.json'):
+              j=json.loads(p.read_text(encoding='utf-8'))
+              assert j.get('studentReleaseApproved') is False
+              assert j.get('deploy') is False
+          print('NO RELEASE / NO APPROVED / NO TRUST mutation')
+          PY

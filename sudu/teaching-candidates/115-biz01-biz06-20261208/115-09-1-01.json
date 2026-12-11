@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-B-115-BIZ01-BIZ06-ANSWER-OPTIONS-20261208-01",
+  "questionId": "115-09-1-01",
+  "year": 115,
+  "paperCode": "09-1",
+  "subject": "商業概論",
+  "originalQuestionNumber": 1,
+  "status": "AUTHOR_CANDIDATE_CONTENT_READY_FOR_DISTINCT_E_REVIEW_NO_RELEASE",
+  "source": {
+    "qaBaseCommit": "cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab",
+    "questionsGitBlob": "7abb956b6b4beee49513f8f8304a2d15199eb5e2",
+    "question": "我國環境部於 115 年正式徵收碳費，首波徵收對象包含台積電、中鋼等 500 家高碳排\n  企業。企業若未達成自主減量目標，將面臨高額費率，恐引發營運成本上升與綠色\n  通膨。根據此情境，關於企業社會責任之敘述，下列何者正確？\n  ① 為了善盡法律責任，企業可積極辦理社區節能減碳巡迴講座\n  ② 企業使用再生能源自主減量碳排，屬於承擔社會責任的表現\n  ③ 若引發企業營運成本上升，則恐危害企業最基本的倫理責任\n  ④ 若企業面臨高額費率導致股東利潤受損，即未善盡經濟責任",
+    "options": [
+      "①、③",
+      "①、④",
+      "②、③",
+      "②、④"
+    ],
+    "questionPdfSha256": "db3f83aa7976597de7da62f9b40a61401f834a655dc9e9cf0d9381483e43a4e9",
+    "individualWebp": "sudu/data/processed/115/webp-v2/09-1/115-09-1-01.webp",
+    "individualWebpGitBlobSha1": "7ea20391e359e2a326ee5375868bcb9944eecbb4",
+    "individualWebpSha256": "da86b958242f46bb5c8cfce60a0bf9b79a72d33f3bb049c1ac801be9109ff799",
+    "individualWebpBytesRehashedInThisRun": true,
+    "imageVisualQaStatus": "PASS",
+    "imageHistoricalQaEvidence": {
+      "reviewedAt": "2026-10-21",
+      "reviewMethod": "historical_individual_visual_QA_reused_by_exact_output_sha256",
+      "reference": "sudu/DEMO_VISUAL_QA.md",
+      "referenceSha256": "50506b98dba9b3da2d58dd485fe2fe64aaf8e4f16b89efbe91313702b7a66124",
+      "reviewedSha256": "da86b958242f46bb5c8cfce60a0bf9b79a72d33f3bb049c1ac801be9109ff799",
+      "freshReviewInThisRun": false,
+      "criteria": "original number, stem, 4 options, diagrams, no adjacent question or header/footer"
+    }
+  },
+  "officialAnswerEvidence": {
+    "officialIndex": "https://web1.tcte.edu.tw/EXAM/115_4y/",
+    "paper": "4-09-1",
+    "officialNotice": "NO_OBJECTION_SUBMITTED",
+    "officialPdfSha256": "b492e931f1947f906df5b214c3f8e823bee58fedb8cfc7c619ea533ac6cd9f2d",
+    "officialImage": "sudu/data/original/115/09-1-answers/p001-b492e931f1-v2-w1400-q66.webp",
+    "officialImageGitBlobSha1": "505088dc4344cf0ddb1b8152227461bab60020fc",
+    "officialImageSha256": "58b27b8b03e3a9a7fd7ed0edd9fcab916e51fa98d01c0509f74c38e2de4b37c9",
+    "officialImageBytesRehashedInThisRun": true,
+    "printedAnswerReadFromActualOriginalImage": "D",
+    "questionBankCandidate": "D",
+    "printedAnswerMatchesCandidate": true,
+    "originalAnswerNotModified": true,
+    "officialPDFDirectRedownloadInThisRun": false
+  },
+  "answerReasoning": {
+    "derivedAfterSeeingOfficialCandidate": true,
+    "newBlindSolveClaimed": false,
+    "conclusion": "D",
+    "reasoningSteps": [
+      "①辦講座不一定是法定義務 → 此配對錯。",
+      "②使用再生能源減碳 → 社會責任的正向實踐。",
+      "③營運成本上升涉及經濟面，非最基本倫理層 → 此配對錯。",
+      "④依本題責任層級，股東合理利潤歸於經濟責任 → 本題判定為對。",
+      "故②④，對應 D。"
+    ],
+    "independentCredentialedSolverClaimed": false
+  },
+  "teaching": {
+    "teacherSummary": "企業社會責任常以**經濟、法律、倫理、自願公益**四層判讀。②再生能源自主減碳屬社會責任；④題目把維持股東合理利潤歸在經濟責任，因此依官方命題分類選②④。但利潤受影響不等於企業必然違法或有道德過失，須按題目教學脈絡辨識。",
+    "elementarySummary": "公司像一家店：要努力正常賺錢、遵守法律，也要照顧社會和環境。自己改用乾淨能源，是在照顧環境；題目也把股東的獲利算在公司最基本的經濟責任裡。",
+    "memory": "**法律責任＝守法**；**經濟責任＝維持經營、創造合理價值**；**自願講座不等於法律強制**。本題②④。",
+    "concept": "企業社會責任常見四層：經濟責任（存續、合理獲利）；法律責任（遵守法令）；倫理責任（合乎公平道德）；公益／慈善責任（自願回饋）。",
+    "extension": "①社區節能講座可能是公益或自願的社會參與，不能只因活動有環保主題就稱為『法律規定必做』。③把『成本、獲利』誤放成『倫理責任』；④的歸類按本題考試模式判讀，並不主張任何單次獲利下降即構成失職。",
+    "highlights": [
+      "法律責任",
+      "經濟責任",
+      "再生能源",
+      "自主減量",
+      "倫理責任",
+      "股東利潤"
+    ],
+    "optionExplanations": {
+      "A": {
+        "teacher": "錯。①社區節能講座通常屬自願公益／社會參與，不等於法律強制責任；③成本上升涉及經濟經營，不能直接說是最基本的倫理責任。",
+        "elementary": "①像公司自己去教鄰居節電，是好事，但不代表法律要求它一定辦；③把公司花錢的問題說成『最基本的品德責任』，分錯類。",
+        "reason": "①、③皆不符合本題 CSR 責任層級。",
+        "isCorrect": false
+      },
+      "B": {
+        "teacher": "錯。④依本題分類與股東獲利的經濟責任相關，但①仍把自願講座錯當成法律責任。",
+        "elementary": "雖然④講公司要照顧經營與獲利，但①把主動做善事說成『法律一定要做』，所以整組不對。",
+        "reason": "①主動辦社區講座不等於法定義務，故整組不正確。",
+        "isCorrect": false
+      },
+      "C": {
+        "teacher": "錯。②使用再生能源自行減碳屬企業責任的實踐；③將營運成本上升歸成最基本倫理責任，實為混淆經濟責任層級。",
+        "elementary": "②讓工廠比較環保是對的；③把『錢的壓力』放到『品德責任』那一格，是分錯抽屜。",
+        "reason": "③營運成本增加屬經濟責任面向，不可直接稱為最基本倫理責任。",
+        "isCorrect": false
+      },
+      "D": {
+        "teacher": "依題目與公告答案的責任分類，②自主改用再生能源符合社會責任；④以股東合理獲利歸於經濟責任，故②④為組合 D。提醒：④是考試分類敘述，不能擴張成每次獲利減少就必然失責。",
+        "elementary": "公司自己少排碳，對環境比較好；公司也得努力維持正常經營、照顧投資的人，所以這題選②和④。",
+        "reason": "②與④符合本題指定的經濟與社會責任分類；屬命題語境判讀。",
+        "isCorrect": true
+      }
+    },
+    "hasExamCalculation": false,
+    "examCalculation": null,
+    "source": "技專校院入學測驗中心 115 年度 4-09-1 第 1 題；彰化高商商業概論教材版次／章節頁數待核對。",
+    "pedagogicalCaveat": "④『股東利潤受損即未善盡經濟責任』具有過度絕對化的表述風險；正式 E 複核須核對技高教材分類與官方試題研討會理由，不可把此句當普遍企業法則。"
+  },
+  "review": {
+    "author": "GPT-6 / current session; content author only",
+    "originalAuthorIdentity": "CURRENT_SESSION_ONLY",
+    "formalRoleE": "PENDING_DISTINCT_PLATFORM_REVIEWER",
+    "independentContentReviewPassed": false,
+    "officialG3Formal": "PENDING_SOURCE_ADMISSION",
+    "uiExactDigest8x2": "NOT_EXECUTED",
+    "g6g7": "NOT_EXECUTED"
+  },
+  "studentReleaseApproved": false,
+  "deploy": false,
+  "blockers": [
+    "DISTINCT_AI_CONTENT_E_RECEIPT_MISSING",
+    "FORMAL_SOURCE_G2_G3_ADMISSION_NOT_THIS_AUTHOR_JOB",
+    "G6_G7_G8_AND_EXACT_LIVE_MISSING"
+  ]
+}

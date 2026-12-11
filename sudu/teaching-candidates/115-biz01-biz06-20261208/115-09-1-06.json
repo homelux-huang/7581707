@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "taskId": "WORK-B-115-BIZ01-BIZ06-ANSWER-OPTIONS-20261208-01",
+  "questionId": "115-09-1-06",
+  "year": 115,
+  "paperCode": "09-1",
+  "subject": "商業概論",
+  "originalQuestionNumber": 6,
+  "status": "AUTHOR_CANDIDATE_CONTENT_READY_FOR_DISTINCT_E_REVIEW_NO_RELEASE",
+  "source": {
+    "qaBaseCommit": "cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab",
+    "questionsGitBlob": "7abb956b6b4beee49513f8f8304a2d15199eb5e2",
+    "question": "超人氣韓國女團 TWICE 成團出道 10 年，於 114 年 11 月在高雄世運主場館舉辦兩場\n  演唱會，吸引歌迷前往高雄參與，高雄市政府推出許多應援活動：\n  ① 歌迷憑演唱會門票，可至捷運站兌換 50 元商圈夜市優惠券\n  ② 高雄市政府邀請網紅拍攝影片，在社群媒體上宣傳應援活動\n  ③ 在捷運左營站設置演唱會主視覺看板，並舉辦歌迷打卡抽獎送好禮活動\n  ④ 串聯多家餐酒館推出應援特調飲品，並付費在雜誌宣傳以吸引歌迷關注\n  關於以上應援活動的敘述，哪些屬於銷售推廣(sales promotion)？",
+    "options": [
+      "①、②",
+      "①、③",
+      "②、④",
+      "③、④"
+    ],
+    "questionPdfSha256": "db3f83aa7976597de7da62f9b40a61401f834a655dc9e9cf0d9381483e43a4e9",
+    "individualWebp": "sudu/data/processed/115/webp-v2/09-1/115-09-1-06.webp",
+    "individualWebpGitBlobSha1": "7662e332d9ce7d8c0db9439573496ebb66f38b71",
+    "individualWebpSha256": "5e79e4e8730a1cce0358c9e5321db8fbdfe373b85e8aa8a2ad6ed32073ea8801",
+    "individualWebpBytesRehashedInThisRun": true,
+    "imageVisualQaStatus": "PASS",
+    "imageHistoricalQaEvidence": {
+      "reviewedAt": "2026-10-21",
+      "reviewMethod": "historical_individual_visual_QA_reused_by_exact_output_sha256",
+      "reference": "sudu/DEMO_VISUAL_QA.md",
+      "referenceSha256": "50506b98dba9b3da2d58dd485fe2fe64aaf8e4f16b89efbe91313702b7a66124",
+      "reviewedSha256": "5e79e4e8730a1cce0358c9e5321db8fbdfe373b85e8aa8a2ad6ed32073ea8801",
+      "freshReviewInThisRun": false,
+      "criteria": "original number, stem, 4 options, diagrams, no adjacent question or header/footer"
+    }
+  },
+  "officialAnswerEvidence": {
+    "officialIndex": "https://web1.tcte.edu.tw/EXAM/115_4y/",
+    "paper": "4-09-1",
+    "officialNotice": "NO_OBJECTION_SUBMITTED",
+    "officialPdfSha256": "b492e931f1947f906df5b214c3f8e823bee58fedb8cfc7c619ea533ac6cd9f2d",
+    "officialImage": "sudu/data/original/115/09-1-answers/p001-b492e931f1-v2-w1400-q66.webp",
+    "officialImageGitBlobSha1": "505088dc4344cf0ddb1b8152227461bab60020fc",
+    "officialImageSha256": "58b27b8b03e3a9a7fd7ed0edd9fcab916e51fa98d01c0509f74c38e2de4b37c9",
+    "officialImageBytesRehashedInThisRun": true,
+    "printedAnswerReadFromActualOriginalImage": "B",
+    "questionBankCandidate": "B",
+    "printedAnswerMatchesCandidate": true,
+    "originalAnswerNotModified": true,
+    "officialPDFDirectRedownloadInThisRun": false
+  },
+  "answerReasoning": {
+    "derivedAfterSeeingOfficialCandidate": true,
+    "newBlindSolveClaimed": false,
+    "conclusion": "B",
+    "reasoningSteps": [
+      "①兌換50元優惠券 → 提供具體短期價格誘因 → 銷售推廣。",
+      "②找網紅拍片在社群發布 → 主要為社群廣告或公關宣傳 → 不是本題的銷售推廣。",
+      "③打卡參加抽獎送禮物 → 提供短期獎勵 → 銷售推廣；看板本身仍可屬宣傳。",
+      "④付費雜誌宣傳 → 廣告曝光，未描述折扣／贈品誘因 → 非銷售推廣。",
+      "因此①③，答案 B。"
+    ],
+    "independentCredentialedSolverClaimed": false
+  },
+  "teaching": {
+    "teacherSummary": "**銷售推廣（sales promotion）**指短期間刺激消費／參與的誘因，如優惠券、抽獎、贈品。①50 元優惠券與③打卡抽獎屬銷售推廣；②社群宣傳、④付費雜誌曝光屬宣傳／廣告，故選 B。",
+    "elementarySummary": "要讓大家現在就想參加，可以送折價券，或參加抽獎拿禮物；這叫『促銷』。只找人拍影片或花錢登廣告，主要是在讓人知道消息，跟送折價券不一樣。",
+    "memory": "**優惠券（①）＋抽獎送禮（③）＝銷售推廣**；社群宣傳（②）與付費雜誌曝光（④）主要屬廣告／宣傳。",
+    "concept": "促銷組合常包含廣告、公共關係、個人銷售、銷售推廣。銷售推廣的典型工具為短期誘因（折價券、贈品、集點、抽獎）；與僅提高知名度的廣告分辨。",
+    "extension": "③同時有『主視覺看板』與『打卡抽獎』兩個動作：看板屬宣傳，抽獎屬銷售推廣。④雖有特調商品，但題目重點在『付費雜誌宣傳』，不可把所有行銷活動都算成促銷。",
+    "highlights": [
+      "銷售推廣",
+      "優惠券",
+      "抽獎",
+      "社群媒體",
+      "付費",
+      "雜誌"
+    ],
+    "optionExplanations": {
+      "A": {
+        "teacher": "錯。①門票換 50 元優惠券屬短期價格誘因；②網紅社群影片主要為訊息宣傳，未提供短期誘因，不能與①同列銷售推廣。",
+        "elementary": "①有給折價券，是促銷；②只是拍影片讓更多人看到，不是送優惠，所以這組少一個正確的。",
+        "reason": "①折價券是銷售推廣，但②社群宣傳主要屬訊息廣告，故 A 組不正確。",
+        "isCorrect": false
+      },
+      "B": {
+        "teacher": "正確。①憑門票兌換 50 元商圈夜市優惠券，是折價誘因；③歌迷打卡抽獎送好禮，是抽獎贈品誘因；兩者均屬 sales promotion。",
+        "elementary": "有折價券可以省錢，也有抽獎送禮物；這兩種都是鼓勵大家快點參加的促銷方法。",
+        "reason": "①與③都具體提供短期參與誘因。",
+        "isCorrect": true
+      },
+      "C": {
+        "teacher": "錯。②網紅社群宣傳與④付費在雜誌曝光，重點均是訊息傳播，並非題目要辨別的優惠券或抽獎等銷售推廣。",
+        "elementary": "兩件事都是在『告訴大家有活動』，沒有說參加就能得到優惠券或獎品。",
+        "reason": "②與④屬宣傳／廣告，不是本題的短期誘因。",
+        "isCorrect": false
+      },
+      "D": {
+        "teacher": "錯。③的打卡抽獎屬銷售推廣，但④是花錢在雜誌上宣傳特調活動，通常歸類為廣告；不能因為兩者都在招攬歌迷就視為同一類。",
+        "elementary": "③是抽獎送禮物，算促銷；④是付錢登廣告讓人看到，所以這一組只有一半正確。",
+        "reason": "③打卡抽獎是銷售推廣，但④付費雜誌曝光屬廣告，故 D 組不正確。",
+        "isCorrect": false
+      }
+    },
+    "hasExamCalculation": false,
+    "examCalculation": null,
+    "source": "技專校院入學測驗中心 115 年度 4-09-1 第 6 題；彰化高商《商業概論》行銷管理／促銷組合頁數待核對。"
+  },
+  "review": {
+    "author": "GPT-6 / current session; content author only",
+    "originalAuthorIdentity": "CURRENT_SESSION_ONLY",
+    "formalRoleE": "PENDING_DISTINCT_PLATFORM_REVIEWER",
+    "independentContentReviewPassed": false,
+    "officialG3Formal": "PENDING_SOURCE_ADMISSION",
+    "uiExactDigest8x2": "NOT_EXECUTED",
+    "g6g7": "NOT_EXECUTED"
+  },
+  "studentReleaseApproved": false,
+  "deploy": false,
+  "blockers": [
+    "DISTINCT_AI_CONTENT_E_RECEIPT_MISSING",
+    "FORMAL_SOURCE_G2_G3_ADMISSION_NOT_THIS_AUTHOR_JOB",
+    "G6_G7_G8_AND_EXACT_LIVE_MISSING"
+  ]
+}
