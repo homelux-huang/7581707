@@ -364,7 +364,18 @@ def promote(source,stage_root,private_evidence,report_root,dest):
  ui={'schemaVersion':1,'year':year,'questionId':qid,'g8BridgeSchema':SCHEMA,'testedQuestionRevision':manifest['sourceRevision'],'testedTeachingDigest':manifest['teachingDigest'],'testedPublicQuestionSha256':manifest['rowSha256'],'testedPayloadSha256':manifest['payloadSha256'],'codeBindings':manifest['codeBindings'],'authorizationSha256':manifest['authorizationSha256'],'formalReportSha256':sha(report_raw),'browserSmokePassed':True,'rwdPassed':True,'verifiedYearQaMode':True,'reviewer':'Owner-registered actual formal Chromium Actions receipt','reviewedAt':report['completedAt'],'ciRunUrl':f"https://github.com/{gate.REPO}/actions/runs/{entry['runId']}"}
  with tempfile.TemporaryDirectory(prefix='sudu-g8-promote-') as temporary:
   temp=Path(temporary);assembled=temp/'source'
-  for y in (114,115):shutil.copytree(Path(source)/f'sudu/data/processed/{y}',assembled/f'sudu/data/processed/{y}')
+  for y in (114,115):
+   processed=f'sudu/data/processed/{y}'
+   original=f'sudu/data/original/{y}'
+   shutil.copytree(Path(source)/processed,assembled/processed,symlinks=True)
+   # The same visual validator needs authenticated source pages during the
+   # native rebuild too. Keep originals private and don't dereference links.
+   original_root=Path(source)/original
+   if original_root.is_dir() and not any(x.is_symlink() for x in (original_root,*original_root.parents)):
+    shutil.copytree(original_root,assembled/original,symlinks=True)
+  demo_report=Path(source)/'sudu/DEMO_VISUAL_QA.md'
+  if demo_report.is_file() and not any(x.is_symlink() for x in (demo_report,*demo_report.parents)):
+   shutil.copyfile(demo_report,assembled/'sudu/DEMO_VISUAL_QA.md')
   pub.dump(assembled/ui_rel,ui)
   audit=copy.deepcopy(checked['audit']);audit.update(status='STUDENT_QA_APPROVED',questionBeforeReview=checked['question']['question'],optionsBeforeReview=checked['question']['options'],webpSha256=manifest['webpSha256'],officialPdfSha256=pub.pdf_sha(checked['question'],'answer'),questionPdfSha256=pub.pdf_sha(checked['question'],'question'),originalAnswerCandidate=checked['question']['answer']);audit['evidence']['ui']=ui_rel
   batches=pub.reviewed_student_batches(assembled,year);batches[qid]=audit

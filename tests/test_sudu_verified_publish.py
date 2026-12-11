@@ -154,6 +154,18 @@ class VerifiedPublicationTests(unittest.TestCase):
             item["visualReviewEvidence"]["referenceSha256"]="0"*64
             self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
 
+    def _real_visual_fixture(self, root, row):
+        from PIL import Image
+        source = root / row["sourcePagePath"]
+        output = root / row["reviewedWebpPath"]
+        source.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        page = Image.new("RGB", (1400, 1981), "white")
+        page.save(source, format="WEBP", lossless=True)
+        page.crop(row["cropPixels"]).save(output, format="WEBP", lossless=True)
+        row["sourcePageSha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+        row["reviewedWebpSha256"] = hashlib.sha256(output.read_bytes()).hexdigest()
+
     def test_20261023_question_and_shared_batch_certificate_is_image_only(self):
         import json
         with tempfile.TemporaryDirectory() as td:
@@ -179,14 +191,22 @@ class VerifiedPublicationTests(unittest.TestCase):
                 }
             q=record(qid)
             shared=record(shared_id,True)
+            self._real_visual_fixture(root, q)
+            self._real_visual_fixture(root, shared)
             p.write_text(json.dumps({"year":115,"items":[q],"sharedMaterials":[shared]}))
             def item(row):
                 return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
                         "source":row["sourcePagePath"],"sourceSha256":row["sourcePageSha256"],
-                        "crop":row["cropPixels"],"visualReviewEvidence":{
+                        "crop":row["cropPixels"],"sourceSize":[1400,1981],
+                        "outputSize":[row["cropPixels"][2]-row["cropPixels"][0],
+                                      row["cropPixels"][3]-row["cropPixels"][1]],
+                        "visualReviewEvidence":{
                             "reference":rel,"reviewedSha256":row["reviewedWebpSha256"]}}
             self.assertTrue(v.visual_certificate(root,item(q),qid))
             self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
+            sha_bound = item(q)
+            sha_bound["visualReviewEvidence"]["referenceSha256"] = hashlib.sha256(p.read_bytes()).hexdigest()
+            self.assertTrue(v.visual_certificate(root,sha_bound,qid))
             self.assertFalse(v.visual_certificate(root,item(q),"115-00-C-07"))
             wrong=item(q);wrong["sha256"]="f"*64
             self.assertFalse(v.visual_certificate(root,wrong,qid))
@@ -226,13 +246,18 @@ class VerifiedPublicationTests(unittest.TestCase):
             def item(row):
                 return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
                         "source":row["sourcePagePath"],"sourceSha256":row["sourcePageSha256"],
-                        "crop":row["cropPixels"],"visualReviewEvidence":{
+                        "crop":row["cropPixels"],"sourceSize":[1400,1981],
+                        "outputSize":[row["cropPixels"][2]-row["cropPixels"][0],
+                                      row["cropPixels"][3]-row["cropPixels"][1]],
+                        "visualReviewEvidence":{
                             "reference":rel,"reviewedSha256":row["reviewedWebpSha256"]}}
             def write(items, shared_materials):
                 p.write_text(json.dumps({"year":115,"items":items,
                                          "sharedMaterials":shared_materials}))
             q=record(qid)
             shared=record(shared_id,True)
+            self._real_visual_fixture(root, q)
+            self._real_visual_fixture(root, shared)
             write([q],[shared])
             self.assertTrue(v.visual_certificate(root,item(q),qid))
             self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
@@ -284,6 +309,27 @@ class VerifiedPublicationTests(unittest.TestCase):
                 with self.subTest(duplicate_results=[r["result"] for r in rows]):
                     write(rows,[shared])
                     self.assertFalse(v.visual_certificate(root,item(q),qid))
+
+    def test_image_geometry_decodes_a_valid_boundary_crop(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ident = "115-00-C-06"
+            row = {"sourcePagePath": "sudu/data/original/115/00-C/page.webp",
+                   "reviewedWebpPath": f"sudu/data/processed/115/webp-v2/00-C/{ident}.webp",
+                   "cropPixels": [1380, 1960, 1400, 1981]}
+            self._real_visual_fixture(root, row)
+            item = {"source": row["sourcePagePath"], "sourceSha256": row["sourcePageSha256"],
+                    "output": row["reviewedWebpPath"], "sha256": row["reviewedWebpSha256"],
+                    "crop": row["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [20, 21]}
+            self.assertTrue(v._visual_geometry(root, item, ident, {}))
+            # Missing historical dimensions are decoded rather than guessed.
+            item.pop("sourceSize")
+            item.pop("outputSize")
+            self.assertTrue(v._visual_geometry(root, item, ident, {}))
+            for crop in (None, [], [0, 0, 0, 1], [1, 1, 2.0, 2], [False, 0, 5, 5]):
+                with self.subTest(invalid_coordinate_type=type(crop)):
+                    self.assertFalse(v._visual_crop(crop))
 
     def test_importer_sha_revokes_stale_schema_snapshots(self):
         import hashlib
