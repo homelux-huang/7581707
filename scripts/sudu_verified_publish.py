@@ -503,9 +503,18 @@ def visual_certificate(source: Path, item: dict, identity: str) -> bool:
     # Check the required visual criteria by name; a nonempty dict of true
     # values with missing/misspelled keys is not a complete visual review.
     criteria = row.get("criteria")
-    required_criteria = {"complete_stem", "no_neighboring_question"}
+    # Genuine 2026-10-23 batches (verified on qa/114-115-official-visual-review)
+    # name these differently: 114 questions complete_stem+no_neighboring_question,
+    # 115 questions complete_stem+no_other_question, 115 shared material
+    # shared_passage_both_sections_complete+no_adjacent_question. Require one
+    # completeness and one isolation criterion from those observed names.
+    completeness = ({"shared_passage_both_sections_complete"} if is_shared
+                    else {"complete_stem"})
+    isolation = {"no_neighboring_question", "no_other_question",
+                 "no_adjacent_question"}
     if not (isinstance(criteria, dict)
-            and required_criteria.issubset(criteria)
+            and completeness & criteria.keys()
+            and isolation & criteria.keys()
             and all(isinstance(k, str) and v is True for k, v in criteria.items())):
         return False
 

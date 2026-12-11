@@ -171,7 +171,11 @@ class VerifiedPublicationTests(unittest.TestCase):
                     "sourcePagePath":"sudu/data/original/115/00-C/page.webp",
                     "sourcePageSha256":"b"*64,"cropPixels":[90,150,1310,480],
                     "reviewedAt":"2026-10-23","reviewer":"ChatGPT assistant",
-                    "criteria":{"complete_stem":True,"no_neighboring_question":True}
+                    "criteria": (
+                        {"shared_passage_both_sections_complete":True,
+                         "no_adjacent_question":True}
+                        if shared else
+                        {"complete_stem":True,"no_neighboring_question":True})
                 }
             q=record(qid)
             shared=record(shared_id,True)
@@ -212,7 +216,12 @@ class VerifiedPublicationTests(unittest.TestCase):
                     "sourcePagePath":"sudu/data/original/115/00-C/page.webp",
                     "sourcePageSha256":"b"*64,"cropPixels":[90,150,1310,480],
                     "reviewedAt":"2026-10-23","reviewer":"ChatGPT assistant",
-                    "criteria":{"complete_stem":True,"no_neighboring_question":True}
+                    "criteria": (
+                        {"shared_passage_both_sections_complete":True,
+                         "no_adjacent_question":True,"legible":True}
+                        if shared else
+                        {"complete_stem":True,"no_other_question":True,
+                         "readable":True})
                 }
             def item(row):
                 return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
@@ -251,6 +260,7 @@ class VerifiedPublicationTests(unittest.TestCase):
             # Required criteria are checked by name, not just truthiness.
             for criteria in ({"typo":True},
                              {"complete_stem":True},
+                             {"no_other_question":True},
                              {"complete_stem":True,"no_neighboring_question":True,
                               "extra_check":False}):
                 with self.subTest(criteria=criteria):
