@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "year": 114,
+  "questionId": "114-00-E-20",
+  "questionRevision": "532b30064b313e2da787709301092349258d495f1367c3550cfd57762ce936d1",
+  "webpSha256": "f8699901c5b3de551c8cd870419c9ede5982402b76a9db3c9d52ea7c183c416b",
+  "allFourOptionsReviewed": true,
+  "calculationReviewed": true,
+  "reviewer": "ROLE B archival rebinding operator (not original author or independent ROLE E)",
+  "reviewedAt": "2026-12-02",
+  "sourceAuthorRole": "B",
+  "sourceAuthorTaskId": "B-114-C15-C23-E10-E15-E20-IMGTRANS-20261025-08",
+  "sourceAuthorReturnIssueCommentId": 6394157528,
+  "sourceAuthorPrUrl": "https://github.com/homelux-huang/7581707/pull/63",
+  "sourceAuthorCommit": "a45d318d5227bc7ed94fb288a061671f5f37c99b",
+  "sourceAuthorGitBlobSha1": "682dbe7a4359bb40153bc314de7c8300c63f6c1e",
+  "sourceAuthorRawSha256": "3f55f917b3eabfa3a58721ad2b8654cf46197eed07cb639419f08281233c2fb9",
+  "sourceAdmissionCommit": "25215a1137f3b8aa20351d4a8473260cee04d4e8",
+  "canonicalTeachingSha256": "399b29539a11fb6b353fed0089cab292d1f041094642b277ac917720e836fa46",
+  "historicalComposedTeachingSha256": "a3480c83d318fae37b288a08476e5f183c07f792f9e8abb089df2516493c76ca",
+  "composedTeachingSha256": "beba04cc93defbb67a87eade2cd21a92185c3db9b25b7b5e10d60002c743281c",
+  "status": "ARCHIVAL_AUTHOR_CONTENT_REBOUND_NOT_E_TRUST_NOT_UI_NOT_READY",
+  "sourceAuthorPlatformIdentity": "UNVERIFIED",
+  "sourceAuthorSessionId": null,
+  "reviewerSessionId": null,
+  "independentAiContentReviewed": false,
+  "studentReleaseApproved": false,
+  "rebindingTaskId": "WORK-B-114-E14-E15-E20-NATIVE-G5-20261202-02",
+  "rebindingClaimIssueCommentId": 7350806967,
+  "sourceHighlights": [
+    {
+      "text": "didn’t actually invent",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "make it work for homes",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "came up with it first",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "switched it off",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "bought the first light bulb",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "invite to his home",
+      "bold": true,
+      "highlight": true
+    }
+  ],
+  "content": {
+    "topic": "英文選項語意與情境判讀",
+    "teacherSummary": "Paul 在對話中轉述文章，認為 Edison 並不是最早發明電燈的人，只是讓它更適合一般家庭。Jack 空格後 Paul 答『Humphry Davy, a scientist』，故 Jack 應問最早誰想出來，B Then who came up with it first?。這是根據題中對話的問答判斷，不把簡化的電燈發展史提升為精確史實斷言。",
+    "elementarySummary": "Paul 說愛迪生不是第一個想到電燈的人，Jack 問『那到底誰先想到？』，Paul 才回答某個科學家，所以選 B。",
+    "concept": "看回答會給人名還是動作：後句說某科學家的名字和創造電光，空格就得問誰先發明。",
+    "memory": "didn't actually invent → who came up with it first? → Davy：B。",
+    "solvingSteps": [
+      "讀前句 didn't actually invent，暗示會問最初的發明者。",
+      "讀後句 The article said it's Humphry Davy，答的是一個人。",
+      "找同時問『誰』和『最先想出』的選項 B，其他選項都答非所問。"
+    ],
+    "optionExplanations": {
+      "A": {
+        "teacher": "But who finally switched it off 問最後是誰把燈關掉；上下文不是說關閉燈泡，所以 Paul 的科學家人名回答不合。",
+        "elementary": "題目不是在問誰關燈，A 跑題了。",
+        "reason": "A switched it off 問的是最後關燈的人，後文卻回答電光發明者的姓名，答非所問。",
+        "isCorrect": false
+      },
+      "B": {
+        "teacher": "Then who came up with it first 問『那誰最早想出它？』，正能由 Paul 之後提供科學家姓名來回答，符合轉折。",
+        "elementary": "問誰最先發明，Paul 正好說人名，所以 B 對。",
+        "reason": "who came up with it first 與後句回答發明者完全銜接。",
+        "isCorrect": true
+      },
+      "C": {
+        "teacher": "Who bought the first light bulb 問第一個購買者；文章未談購買紀錄，回答科學家亦不能解釋買家。",
+        "elementary": "誰買了第一顆燈泡，跟誰先發明不一樣。",
+        "reason": "buyer 和 inventor 不同角色，C 與 Paul 回答不匹配。",
+        "isCorrect": false
+      },
+      "D": {
+        "teacher": "who did he really invite to his home 問誰被邀請去他家；invite 和 invent 字形接近但意思不同，對話從未談訪客。",
+        "elementary": "invite 是邀請，不是 invent 發明；不該問來家裡的客人。",
+        "reason": "D invite 問被邀到家的人，和 invent 只是拼字接近；Paul 提供發明者的答句不支持此問法。",
+        "isCorrect": false
+      }
+    },
+    "hasExamCalculation": false,
+    "examCalculation": null,
+    "source": "114年統測官方英文單題WebP直接查看與作者暫抄，原canonical OCR含試卷頁尾，交來源A校正後才可發布。",
+    "extension": "light bulb 指燈泡。"
+  },
+  "enrichment": {
+    "highlights": [
+      {
+        "text": "didn’t actually invent",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "make it work for homes",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "came up with it first",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "switched it off",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "bought the first light bulb",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "invite to his home",
+        "bold": true,
+        "highlight": true
+      }
+    ],
+    "englishVocabulary": [
+      {
+        "headword": "light",
+        "ipa": null,
+        "accent": null,
+        "level": "初級",
+        "meaningZh": "光；燈",
+        "synonyms": [
+          "illumination"
+        ],
+        "antonyms": [
+          "darkness"
+        ],
+        "usageNote": "light bulb 指燈泡。",
+        "ipaEvidenceUrl": null
+      },
+      {
+        "headword": "invent",
+        "ipa": "/ɪnˈvent/",
+        "accent": "US",
+        "level": "中級",
+        "meaningZh": "發明",
+        "synonyms": [
+          "create",
+          "devise"
+        ],
+        "antonyms": [
+          "copy",
+          "imitate"
+        ],
+        "usageNote": "invent ≠ invite；Cambridge 美式原形音標。",
+        "ipaEvidenceUrl": "https://dictionary.cambridge.org/pronunciation/english/invent"
+      },
+      {
+        "headword": "come up with",
+        "ipa": null,
+        "accent": null,
+        "level": "高級",
+        "meaningZh": "想出（方法或點子）",
+        "synonyms": [
+          "think of",
+          "devise"
+        ],
+        "antonyms": [
+          "fail to think of"
+        ],
+        "usageNote": "came up with 是過去式；不冒稱字典提供整句原音檔。",
+        "ipaEvidenceUrl": null
+      }
+    ],
+    "newsExample": {
+      "publishedAt": "2025-06-03",
+      "sourceName": "MIT News",
+      "sourceUrl": "https://news.mit.edu/2025/new-3d-printing-method-enables-complex-designs-creates-less-waste-0603",
+      "english": "In 2025, MIT engineers came up with a 3D-printing method designed to reduce waste.",
+      "zh": "2025 年，麻省理工學院工程師想出一種旨在減少廢料的 3D 列印方法。",
+      "highlightEnglish": "came up with",
+      "highlightZh": "想出",
+      "authorComposedBasedOnSource": true,
+      "notDirectQuote": true
+    },
+    "newsOrigin": "Verified background fact only; sentence authored in English and Chinese, not original press quote."
+  },
+  "historicalCanonicalTeachingSha256": "eceb93d9cee5f623b4157d4369c8de59faaee42f96744d9e36657a5b519ac6c7",
+  "extensionSource": "Original PR #63 enrichment vocabulary usageNote, copied verbatim",
+  "historicalSourceRevision": "6d74afd91d58532976ce2abf96aac703cca30236840cb0c2095e254b47b23811",
+  "sourceImageTranscriptSha256": "532b30064b313e2da787709301092349258d495f1367c3550cfd57762ce936d1",
+  "sourceG2Path": "sudu/data/processed/114/review-evidence/114-00-E-20-ocr-publisher-20261201.json",
+  "sourceG2GitBlobSha1": "c90437f42edde4fd89b1bbaea923e4c949362982",
+  "sourceG2Sha256": "c5bebe84bb681f04b271643c8e38019514c677e1385c6bf52d027a109c9e52b6",
+  "sourceG3Path": "sudu/data/processed/114/review-evidence/114-00-E-20-official-publisher-20261201.json",
+  "sourceG3GitBlobSha1": "9298cf43ab93af04094de0df7a9cd195957a58f0",
+  "sourceG3Sha256": "354c48089685af189f0fa1d4dba4743e0853b1cbadb0143eca359e19c980f8a1"
+}

@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "year": 114,
+  "questionId": "114-00-E-15",
+  "questionRevision": "f918c1054897a10496bea35958f7cbeefe7d0b6b5d8b8a110632f66711d31c51",
+  "webpSha256": "16b4efd7b6aea92cd8b2c734e109989f0844a111273100753f030ba2f0032b04",
+  "allFourOptionsReviewed": true,
+  "calculationReviewed": true,
+  "reviewer": "ROLE B archival rebinding operator (not original author or independent ROLE E)",
+  "reviewedAt": "2026-12-02",
+  "sourceAuthorRole": "B",
+  "sourceAuthorTaskId": "B-114-C15-C23-E10-E15-E20-IMGTRANS-20261025-08",
+  "sourceAuthorReturnIssueCommentId": 6394157528,
+  "sourceAuthorPrUrl": "https://github.com/homelux-huang/7581707/pull/63",
+  "sourceAuthorCommit": "a45d318d5227bc7ed94fb288a061671f5f37c99b",
+  "sourceAuthorGitBlobSha1": "9ce31986551026ef739bbabf5a124678e7bee956",
+  "sourceAuthorRawSha256": "34bb69c274114c48071f37c5ee9e9a1c556e9a0409fde4e31ba797422188aa7a",
+  "sourceAdmissionCommit": "25215a1137f3b8aa20351d4a8473260cee04d4e8",
+  "canonicalTeachingSha256": "e55f5047af9be79623ac58b186e80427da7827b56b87567e07dae7956734d159",
+  "historicalComposedTeachingSha256": "8b0b14d695b6627ec69aa75bf52f98a7e84733c5a0feb640194a40180fd99d92",
+  "composedTeachingSha256": "6e0a72ff0f924e0b2b147cc8a20ac622d535e9c3c5e86595842de0945990b17b",
+  "status": "ARCHIVAL_AUTHOR_CONTENT_REBOUND_NOT_E_TRUST_NOT_UI_NOT_READY",
+  "sourceAuthorPlatformIdentity": "UNVERIFIED",
+  "sourceAuthorSessionId": null,
+  "reviewerSessionId": null,
+  "independentAiContentReviewed": false,
+  "studentReleaseApproved": false,
+  "rebindingTaskId": "WORK-B-114-E14-E15-E20-NATIVE-G5-20261202-02",
+  "rebindingClaimIssueCommentId": 7350806967,
+  "sourceHighlights": [
+    {
+      "text": "job interview",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "first impression",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "A suit",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "something formal",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "dress properly",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "speak carefully",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "interest in the pay",
+      "bold": true,
+      "highlight": true
+    },
+    {
+      "text": "questions about the job",
+      "bold": true,
+      "highlight": true
+    }
+  ],
+  "content": {
+    "topic": "英文選項語意與情境判讀",
+    "teacherSummary": "Nancy 說面試第一印象重要，Dave 問『For example?』，她接著舉『西裝或正式且有專業感的服裝』。因此空格只能是關於穿著的 A You have to dress properly。B 談說話、C 談薪資、D 談提問工作，都無法用西裝作例子。",
+    "elementarySummary": "Nancy 叫 Dave 面試要有好印象；他問『例如呢？』，她回答『像西裝』，所以是在說穿得得體，選 A。",
+    "concept": "補空格看後一句例子屬於什麼類別。a suit、formal clothes 是衣著，不是薪水或說話內容。",
+    "memory": "A suit / formal clothes → dress properly（A）；例子決定答案。",
+    "solvingSteps": [
+      "先看空格之後的 For example?，說明 Dave 要求舉例。",
+      "再看 Nancy 說 a suit、something formal，明確都是穿著。",
+      "逐選項找描述衣著者，只有 A dress properly 與例子一致。"
+    ],
+    "optionExplanations": {
+      "A": {
+        "teacher": "You have to dress properly 提醒穿著得體，後句用西裝或正式服裝舉例，句意及邏輯都完整。",
+        "elementary": "穿著得體就可以舉西裝當例子，所以 A。",
+        "reason": "A dress properly 直接描述穿著得體，Nancy 後面舉正式西裝作例子，概念與例子吻合。",
+        "isCorrect": true
+      },
+      "B": {
+        "teacher": "You need to speak carefully 討論謹慎措辭，而 Nancy 的例子是正式服裝；西裝不能解釋說話方式。",
+        "elementary": "西裝不會告訴你怎麼講話，所以 B 錯。",
+        "reason": "B 談面試時謹慎說話，Nancy 隨後卻舉西裝等服飾，無法從服裝例子推回說話態度。",
+        "isCorrect": false
+      },
+      "C": {
+        "teacher": "You ought to show interest in the pay 談面試對薪資的關注，後句的西裝沒有談待遇或數字。",
+        "elementary": "pay 是薪水；西裝不是薪水的例子。",
+        "reason": "C 涉及對薪資的興趣，正式衣物無法當成薪資待遇問題的例子，故與後句不連貫。",
+        "isCorrect": false
+      },
+      "D": {
+        "teacher": "You should ask questions about the job 雖可能是另種面試建議，但西裝也不是該如何提問工作的例子。",
+        "elementary": "問工作內容跟穿西裝是兩件事，所以 D 不合。",
+        "reason": "D 問的是如何詢問工作內容，而 Nancy 下一句舉出西裝等服飾，兩者不屬同一類例子。",
+        "isCorrect": false
+      }
+    },
+    "hasExamCalculation": false,
+    "examCalculation": null,
+    "source": "114年統測官方英文單題WebP直接查看與作者暫抄，原canonical OCR含試卷頁尾，交來源A校正後才可發布。",
+    "extension": "looks professional 描述衣服傳達職場專業感。"
+  },
+  "enrichment": {
+    "highlights": [
+      {
+        "text": "job interview",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "first impression",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "A suit",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "something formal",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "dress properly",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "speak carefully",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "interest in the pay",
+        "bold": true,
+        "highlight": true
+      },
+      {
+        "text": "questions about the job",
+        "bold": true,
+        "highlight": true
+      }
+    ],
+    "englishVocabulary": [
+      {
+        "headword": "dress",
+        "ipa": "/dres/",
+        "accent": null,
+        "level": "初級",
+        "meaningZh": "穿著",
+        "synonyms": [
+          "wear clothes"
+        ],
+        "antonyms": [
+          "undress"
+        ],
+        "usageNote": "本題討論 job interview 服裝。",
+        "ipaEvidenceUrl": null,
+        "dictionaryUrl": "https://dictionary.cambridge.org/us/pronunciation/english/dress"
+      },
+      {
+        "headword": "properly",
+        "ipa": "/ˈprɑː.pɚ.li/",
+        "accent": "US",
+        "level": "中級",
+        "meaningZh": "合宜地、得體地",
+        "synonyms": [
+          "appropriately",
+          "correctly"
+        ],
+        "antonyms": [
+          "improperly"
+        ],
+        "usageNote": "美式標音；dress properly 著重場合與職場文化。",
+        "ipaEvidenceUrl": "https://dictionary.cambridge.org/pronunciation/english/properly"
+      },
+      {
+        "headword": "professional",
+        "ipa": "/prəˈfeʃ.ən.əl/",
+        "accent": null,
+        "level": "高級",
+        "meaningZh": "專業的、符合職場形象的",
+        "synonyms": [
+          "work-appropriate",
+          "businesslike"
+        ],
+        "antonyms": [
+          "unprofessional"
+        ],
+        "usageNote": "looks professional 描述衣服傳達職場專業感。",
+        "ipaEvidenceUrl": null,
+        "dictionaryUrl": "https://dictionary.cambridge.org/pronunciation/english/professional"
+      }
+    ],
+    "newsExample": {
+      "publishedAt": "2026",
+      "sourceName": "Associated Press",
+      "sourceUrl": "https://apnews.com/article/what-wear-job-interview-online-business-suit-casual-3a29286ffe96deda6b5459ec20531f90",
+      "english": "A 2026 AP report explained why job applicants should dress properly for different workplace cultures.",
+      "zh": "2026 年美聯社報導說明，求職者應依不同公司文化得體穿著。",
+      "highlightEnglish": "dress properly",
+      "highlightZh": "得體穿著",
+      "authorComposedBasedOnSource": true,
+      "notDirectQuote": true
+    },
+    "newsOrigin": "Verified background fact only; sentence authored in English and Chinese, not original press quote."
+  },
+  "historicalCanonicalTeachingSha256": "a558a3e2b123b0deb0eecd2f943a6c8b970bae613251c3652a124f7b979e632e",
+  "extensionSource": "Original PR #63 enrichment vocabulary usageNote, copied verbatim",
+  "historicalSourceRevision": "e2b876604812c4771353451148c7df393d4ec2b0c4d1cf5de09df82bdcb1cf43",
+  "sourceImageTranscriptSha256": "f918c1054897a10496bea35958f7cbeefe7d0b6b5d8b8a110632f66711d31c51",
+  "enrichmentRebindingChange": "Cambridge US IPA and evidence URLs for dress and professional",
+  "sourceG2Path": "sudu/data/processed/114/review-evidence/114-00-E-15-ocr-publisher-20261201.json",
+  "sourceG2GitBlobSha1": "c061ed0ab5cd82a62d4f29650c06c76b01781702",
+  "sourceG2Sha256": "dee0f9d708b63332fa7c691b69cb7f822821a7b2bdfdb089858c5d484cf62cca",
+  "sourceG3Path": "sudu/data/processed/114/review-evidence/114-00-E-15-official-publisher-20261201.json",
+  "sourceG3GitBlobSha1": "36788ef3827e6209a2533a372f80d59fbc6f7a87",
+  "sourceG3Sha256": "f2907c0ad7045da5440e357105e374f361c185fd7f68fe17928fcd7143f3739e"
+}

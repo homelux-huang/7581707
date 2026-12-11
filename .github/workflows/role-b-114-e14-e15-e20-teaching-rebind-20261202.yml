@@ -1,0 +1,37 @@
+name: ROLE B 114 E14 E15 E20 archival native G5 rebind (NO RELEASE)
+on:
+  push:
+    branches: [teaching/work-114-e14-e15-e20-native-g5-20261202]
+  pull_request:
+    branches: [qa/114-115-official-visual-review]
+    paths:
+      - .github/workflows/role-b-114-e14-e15-e20-teaching-rebind-20261202.yml
+      - tests/test_role_b_114_e14_e15_e20_teaching_rebind_20261202.py
+      - sudu/data/processed/114/review-evidence/114-00-E-14-teaching-publisher-20261202.json
+      - sudu/data/processed/114/review-evidence/114-00-E-15-teaching-publisher-20261202.json
+      - sudu/data/processed/114/review-evidence/114-00-E-20-teaching-publisher-20261202.json
+permissions:
+  contents: read
+jobs:
+  archival-author-rebind:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+          sparse-checkout: |
+            tests
+            sudu/data/processed/114
+      - name: Verify fixed source and original author material
+        env:
+          E141520_REBIND_CHECK: '1'
+        run: |
+          git fetch --no-tags --filter=blob:none origin \
+            a9265566aeb32405bb672972ca608a5ecce58b1a \
+            refs/pull/106/head refs/pull/63/head
+          git show a9265566aeb32405bb672972ca608a5ecce58b1a:scripts/sudu_verified_publish.py > "$RUNNER_TEMP/publisher.py"
+          PUBLISHER_CHECKER_PATH="$RUNNER_TEMP/publisher.py" python -m unittest discover -s tests -p test_role_b_114_e14_e15_e20_teaching_rebind_20261202.py -v
+          git diff --exit-code
