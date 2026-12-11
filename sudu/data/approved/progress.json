@@ -3,10 +3,10 @@
   "notYetLiveUntilPagesSuccess": true,
   "provenance": {
     "certificationSchemaVersion": "student-reviewed-batch-v1",
-    "commit": "c0946895eade3438ebf231d88e29bd788cebf774",
+    "commit": "96b3a97b96ef0891ea3644da03bcad728a00b431",
     "publisherCodeSha256": "0a0ab3b39c2475f34d3c043728779c84d8633f1da4ed05a1f7a01628de2fe8f2",
     "ref": "qa/114-115-official-visual-review",
-    "sourceTreeSignature": "3d2fdc20fa1eb4a40a5a760d98ed2a9088a014dc95251092ae7a37ba1219b1b4"
+    "sourceTreeSignature": "fe14366e7b4e6c3c2b6adf94f9913ba3641c4c45321fb52df198cffd017416e7"
   },
   "schemaVersion": 1,
   "years": {
@@ -18,23 +18,23 @@
       "approvedPercent": 0.0,
       "candidate": 205,
       "expected": 205,
-      "imagePreviewCount": 15,
-      "imagePreviewPercent": 7.3,
+      "imagePreviewCount": 19,
+      "imagePreviewPercent": 9.3,
       "imageQaPercent": 16.1,
       "ocrCandidate": 205,
-      "ocrQaPass": 6,
+      "ocrQaPass": 10,
       "officialCandidateMatches": 205,
-      "officialFinalQaPass": 6,
+      "officialFinalQaPass": 10,
       "pending": 205,
       "pendingReasonCounts": {
-        "ai_not_checked": 6,
+        "ai_not_checked": 10,
         "image_pending": 172,
-        "ocr_or_db_pending": 27
+        "ocr_or_db_pending": 23
       },
       "reviewStatus": "not_all_gates_passed",
       "sharedWebpQaPass": 1,
       "sharedWebpTotal": 2,
-      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "sourceSha": "96b3a97b96ef0891ea3644da03bcad728a00b431",
       "subjects": {
         "商業概論": {
           "candidate": 25,
@@ -93,9 +93,9 @@
         "英文": {
           "candidate": 42,
           "expected": 0,
-          "finalAnswerQaPass": 6,
-          "imagePreviewReady": 6,
-          "ocrQaPass": 6,
+          "finalAnswerQaPass": 10,
+          "imagePreviewReady": 10,
+          "ocrQaPass": 10,
           "studentReady": 0,
           "webpQaPass": 15
         }
@@ -128,7 +128,7 @@
       "reviewStatus": "not_all_gates_passed",
       "sharedWebpQaPass": 5,
       "sharedWebpTotal": 20,
-      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "sourceSha": "96b3a97b96ef0891ea3644da03bcad728a00b431",
       "subjects": {
         "商業概論": {
           "candidate": 25,
