@@ -1,6 +1,6 @@
 {
   "expected": 205,
-  "imagePreviewCount": 15,
+  "imagePreviewCount": 19,
   "questions": [
     {
       "canonicalId": "114-00-C-02",
@@ -151,9 +151,49 @@
       "sharedImages": [],
       "subject": "英文",
       "year": 114
+    },
+    {
+      "canonicalId": "114-00-E-13",
+      "image": "data/approved/webp/114/114-00-E-13.webp",
+      "imageSha256": "81f4487c4012456b4f1c3449aa388f16d12de19b72cc844ae6b6269be76e9be7",
+      "questionNumber": 13,
+      "reviewStage": "image_qa_pass_only",
+      "sharedImages": [],
+      "subject": "英文",
+      "year": 114
+    },
+    {
+      "canonicalId": "114-00-E-14",
+      "image": "data/approved/webp/114/114-00-E-14.webp",
+      "imageSha256": "388773561e436315452bdf0c28c792efa0983eb25538e8b3119926cd338f3a94",
+      "questionNumber": 14,
+      "reviewStage": "image_qa_pass_only",
+      "sharedImages": [],
+      "subject": "英文",
+      "year": 114
+    },
+    {
+      "canonicalId": "114-00-E-15",
+      "image": "data/approved/webp/114/114-00-E-15.webp",
+      "imageSha256": "16b4efd7b6aea92cd8b2c734e109989f0844a111273100753f030ba2f0032b04",
+      "questionNumber": 15,
+      "reviewStage": "image_qa_pass_only",
+      "sharedImages": [],
+      "subject": "英文",
+      "year": 114
+    },
+    {
+      "canonicalId": "114-00-E-20",
+      "image": "data/approved/webp/114/114-00-E-20.webp",
+      "imageSha256": "f8699901c5b3de551c8cd870419c9ede5982402b76a9db3c9d52ea7c183c416b",
+      "questionNumber": 20,
+      "reviewStage": "image_qa_pass_only",
+      "sharedImages": [],
+      "subject": "英文",
+      "year": 114
     }
   ],
   "schemaVersion": 1,
-  "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+  "sourceSha": "10b07b41287fc9b0adf2080800b15ad11ef2dc61",
   "year": 114
 }
