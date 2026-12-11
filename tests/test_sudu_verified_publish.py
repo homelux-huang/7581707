@@ -143,6 +143,86 @@ class VerifiedPublicationTests(unittest.TestCase):
             p.write_text("null")
             self.assertFalse(v.visual_certificate(root,item(q),qid))
 
+    def test_20261023_batch_certificate_rejects_malformed_or_conflicting_rows(self):
+        import copy, json
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            rel="sudu/data/processed/115/QA_115_VISUAL.json"
+            p=root/rel
+            p.parent.mkdir(parents=True)
+            qid="115-00-C-06"
+            shared_id="115-00-C-SHARED-11-15"
+            def record(identity, shared=False):
+                return {
+                    ("sharedMaterialId" if shared else "questionId"):identity,
+                    "result":"PASS","reviewedWebpSha256":"a"*64,
+                    "reviewedWebpPath":f"sudu/data/processed/115/webp-v2/{'shared' if shared else '00-C'}/{identity}.webp",
+                    "sourcePagePath":"sudu/data/original/115/00-C/page.webp",
+                    "sourcePageSha256":"b"*64,"cropPixels":[90,150,1310,480],
+                    "reviewedAt":"2026-10-23","reviewer":"ChatGPT assistant",
+                    "criteria":{"complete_stem":True,"no_neighboring_question":True}
+                }
+            def item(row):
+                return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
+                        "source":row["sourcePagePath"],"sourceSha256":row["sourcePageSha256"],
+                        "crop":row["cropPixels"],"visualReviewEvidence":{
+                            "reference":rel,"reviewedSha256":row["reviewedWebpSha256"]}}
+            def write(items, shared_materials):
+                p.write_text(json.dumps({"year":115,"items":items,
+                                         "sharedMaterials":shared_materials}))
+            q=record(qid)
+            shared=record(shared_id,True)
+            write([q],[shared])
+            self.assertTrue(v.visual_certificate(root,item(q),qid))
+            self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
+
+            # Missing provenance on both sides must not pass as None == None,
+            # and malformed SHA/crop values must be rejected before comparison.
+            for row_field,item_field in (("sourcePagePath","source"),
+                                         ("sourcePageSha256","sourceSha256"),
+                                         ("cropPixels","crop")):
+                with self.subTest(missing=row_field):
+                    bad=copy.deepcopy(q); bad.pop(row_field)
+                    bad_item=item(q); bad_item.pop(item_field)
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,bad_item,qid))
+            for row_field,item_field,value in (
+                    ("sourcePageSha256","sourceSha256","not-a-sha"),
+                    ("cropPixels","crop",[90,150,90,480]),
+                    ("cropPixels","crop",["90",150,1310,480])):
+                with self.subTest(malformed=(row_field,value)):
+                    bad=copy.deepcopy(q); bad[row_field]=value
+                    bad_item=item(q); bad_item[item_field]=value
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,bad_item,qid))
+
+            # Required criteria are checked by name, not just truthiness.
+            for criteria in ({"typo":True},
+                             {"complete_stem":True},
+                             {"complete_stem":True,"no_neighboring_question":True,
+                              "extra_check":False}):
+                with self.subTest(criteria=criteria):
+                    bad=copy.deepcopy(q); bad["criteria"]=criteria
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,item(q),qid))
+
+            # A question cannot be certified by sharedMaterials, and a shared
+            # material cannot be certified by items.
+            cross_q=record(qid,True)
+            write([],[cross_q])
+            self.assertFalse(v.visual_certificate(root,item(q),qid))
+            cross_shared=record(shared_id,False)
+            write([cross_shared],[])
+            self.assertFalse(v.visual_certificate(root,item(shared),shared_id))
+
+            # Duplicate rows for one identity fail closed, whether the extra
+            # row conflicts with the PASS or repeats it.
+            failed=copy.deepcopy(q); failed["result"]="FAIL"
+            for rows in ([q,failed],[failed,q],[q,copy.deepcopy(q)]):
+                with self.subTest(duplicate_results=[r["result"] for r in rows]):
+                    write(rows,[shared])
+                    self.assertFalse(v.visual_certificate(root,item(q),qid))
+
     def test_importer_sha_revokes_stale_schema_snapshots(self):
         import hashlib
         provenance=v.publication_provenance("f"*40, "e"*64)

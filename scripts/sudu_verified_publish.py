@@ -313,40 +313,82 @@ def visual_certificate(source: Path, item: dict, identity: str) -> bool:
     for row in parsed.get("records", []) if isinstance(parsed.get("records"), list) else []:
         if (isinstance(row, dict) and row.get("questionId") == identity
                 and row.get("result") == "PASS"
-                and row.get("webpSha256") == item.get("sha256")
-                and row.get("webpPath") == item.get("output")):
+                and isinstance(row.get("webpSha256"), str)
+                and SHA.fullmatch(row["webpSha256"])
+                and row["webpSha256"] == item.get("sha256")
+                and good(row.get("webpPath"))
+                and row["webpPath"] == item.get("output")):
             return True
 
     # The 2026-10-23 visual-QA batches use "items" for single questions and
     # "sharedMaterials" for passages. Do not require a fresh OCR/answer/teaching
     # review for an IMAGE-ONLY preview, but never infer QA from PASS alone:
     # bind the proof to this exact ID, source page, pixel crop and WebP SHA.
-    if parsed.get("year") not in YEARS or not identity.startswith(f"{parsed['year']}-"):
+    year = parsed.get("year")
+    if type(year) is not int or year not in YEARS or not identity.startswith(f"{year}-"):
         return False
+
+    # A shared-material identity must be certified by sharedMaterials, and a
+    # question identity by items. The same identity appearing anywhere else,
+    # or more than once, is a conflicting/misclassified batch and fails closed
+    # instead of letting the first PASS row win.
+    is_shared = "-SHARED-" in identity
+    expected_collection, expected_field = (
+        ("sharedMaterials", "sharedMaterialId") if is_shared
+        else ("items", "questionId"))
+    matches = []
     for collection, identity_field in (("items", "questionId"),
                                        ("sharedMaterials", "sharedMaterialId")):
         rows = parsed.get(collection, [])
-        if not isinstance(rows, list):
+        if rows is None:
             continue
+        if not isinstance(rows, list):
+            return False
         for row in rows:
-            if not isinstance(row, dict):
-                continue
-            criteria = row.get("criteria")
-            if (row.get(identity_field) == identity
-                    and row.get("result") == "PASS"
-                    and row.get("reviewedWebpSha256") == item.get("sha256")
-                    and row.get("reviewedWebpPath") == item.get("output")
-                    and row.get("sourcePagePath") == item.get("source")
-                    and row.get("sourcePageSha256") == item.get("sourceSha256")
-                    and row.get("cropPixels") == item.get("crop")
-                    and isinstance(criteria, dict) and bool(criteria)
-                    and all(v is True for v in criteria.values())
-                    and good(row.get("reviewedAt") or row.get("qaReviewedAt")
-                             or parsed.get("reviewedAt"))
-                    and good(row.get("reviewer") or row.get("qaReviewer")
-                             or parsed.get("reviewer"))):
-                return True
-    return False
+            if isinstance(row, dict) and row.get(identity_field) == identity:
+                matches.append((collection, row))
+    if len(matches) != 1 or matches[0][0] != expected_collection:
+        return False
+    row = matches[0][1]
+
+    def valid_sha(value) -> bool:
+        return isinstance(value, str) and bool(SHA.fullmatch(value))
+
+    def valid_crop(value) -> bool:
+        return (isinstance(value, list) and len(value) == 4
+                and all(type(v) is int for v in value)
+                and 0 <= value[0] < value[2] and 0 <= value[1] < value[3])
+
+    # Require every provenance field to be present and well-typed before
+    # comparing it, so missing fields cannot pass as None == None.
+    if not (valid_sha(item.get("sha256")) and valid_sha(row.get("reviewedWebpSha256"))
+            and good(item.get("output")) and good(row.get("reviewedWebpPath"))
+            and good(item.get("source")) and good(row.get("sourcePagePath"))
+            and valid_sha(item.get("sourceSha256"))
+            and valid_sha(row.get("sourcePageSha256"))
+            and valid_crop(item.get("crop")) and valid_crop(row.get("cropPixels"))):
+        return False
+
+    # Check the required visual criteria by name; a nonempty dict of true
+    # values with missing/misspelled keys is not a complete visual review.
+    criteria = row.get("criteria")
+    required_criteria = {"complete_stem", "no_neighboring_question"}
+    if not (isinstance(criteria, dict)
+            and required_criteria.issubset(criteria)
+            and all(isinstance(k, str) and v is True for k, v in criteria.items())):
+        return False
+
+    return bool(
+        row.get("result") == "PASS"
+        and row["reviewedWebpSha256"] == item["sha256"]
+        and row["reviewedWebpPath"] == item["output"]
+        and row["sourcePagePath"] == item["source"]
+        and row["sourcePageSha256"] == item["sourceSha256"]
+        and row["cropPixels"] == item["crop"]
+        and good(row.get("reviewedAt") or row.get("qaReviewedAt")
+                 or parsed.get("reviewedAt"))
+        and good(row.get("reviewer") or row.get("qaReviewer")
+                 or parsed.get("reviewer")))
 
 
 def certified_visual_assets(source: Path, q: dict, item: dict, shared: dict) -> list[tuple[str, str, str]] | None:
