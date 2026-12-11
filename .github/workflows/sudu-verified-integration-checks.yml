@@ -2,6 +2,7 @@ name: Test 114/115 verified V4 integration
 on:
   push:
     branches:
+      - 'sync/qa-approved-**'
       - integration/114-115-auto-verified-pages
       - feature/partial-qa-preview-114-115-20261022
       - release/114-115-qa-incremental-20261022
@@ -9,9 +10,32 @@ on:
       - fix/fast-chromium-qa-20261023
       - fix/v4-inline-webp-reader-20261023
       - fix/v4-single-question-only-20261023
+  pull_request:
+    branches: [main]
+    paths:
+      - sudu/data/approved/**
+      - sudu/v4-115-multisubject-review-demo.html
+      - sudu/verified-questions-runtime.js
+      - sudu/demo-subject-learning.js
+      - tests/sudu_demo_acceptance.cjs
+      - tests/sudu_certified_positive_browser.cjs
+      - tests/sudu_browser_smoke.cjs
+      - .github/workflows/sudu-verified-integration-checks.yml
+      - scripts/sudu_verified_publish.py
+      - tests/test_sudu_verified_publish.py
+      - tests/sudu_real_reviewed_browser.cjs
+      - tests/sudu_verified_integration_browser.cjs
+      - .github/workflows/sudu-release-checks.yml
+      - .github/workflows/sudu-browser-test.yml
+      - .github/workflows/pages.yml
+      - .github/workflows/sudu-verified-autopublish.yml
   workflow_dispatch:
 permissions:
   contents: read
+# Cancel only obsolete PR/branch checks; never interrupt Pages releases.
+concurrency:
+  group: sudu-v4-integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -126,4 +150,7 @@ jobs:
     name: Run complete same-SHA Pages release gate (no deployment)
     uses: ./.github/workflows/sudu-release-checks.yml
     with:
-      target_sha: ${{ github.sha }}
+      # PR events use a synthetic merge SHA in github.sha; pin the real PR head
+      # so Browser Smoke and release gates prove the exact feature commit.
+      target_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+

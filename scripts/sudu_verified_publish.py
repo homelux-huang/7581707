@@ -16,6 +16,28 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 YEARS = (114, 115)
+# The exam years have distinct historical notice schemas; paths/dates come from
+# the verified annual status file, never from a hardcoded 115-only filename.
+NOTICE_SCHEMA = {
+    114: {
+        "allPagesReviewed": "allPagesInFourDocumentsReviewed",
+        "candidateCompared": "comparedToExistingOfficialPdfTextCandidate",
+        "answerChange": "changeFromExistingOfficialPdfTextCandidate",
+        "requiresNamedFinalAnswerImageQa": True,
+    },
+    115: {
+        "allPagesReviewed": "allPagesInThreeDocumentsReviewed",
+        "candidateCompared": "comparedToOfficialPublishedTableCandidate",
+        "answerChange": "changeFromPublishedAnswer",
+        "requiresNamedFinalAnswerImageQa": False,
+    },
+}
+
+
+def official_source_index(year: int) -> str | None:
+    """Year-specific TCTE 4-year exam index, never a cross-year fallback."""
+    return f"https://web1.tcte.edu.tw/EXAM/{year}_4y/" if year in YEARS else None
+
 PAPERS = {"00-C": "國文", "00-E": "英文", "00-MB": "數學 B"}
 COUNT = {114: 205, 115: 205}
 LETTERS = set("ABCD")
@@ -59,10 +81,98 @@ def stable(q: dict, year: int) -> tuple[str, str] | None:
         return None
     return qid, subject
 
-def text_revision(q: dict, sha_webp: str) -> str:
-    """Hash excludes answer so independent solving cannot derive the official key."""
-    payload = {"question": q.get("question"), "options": q.get("options"), "singleQuestionWebpSha256": sha_webp}
-    return digest(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode())
+def text_revision(q: dict, sha_webp: str, source: Path | None = None) -> str:
+    """Return the actually admitted source revision, never a tableless alias.
+
+    Plain 114/115 questions retain their original answer-hidden revision bytes.
+    The original 115 MB23 2x3 table has its OWN previously admitted A G2 source
+    revision, pinned to immutable original table evidence. A generic legacy
+    question/options/WebP digest would silently omit the table; that would
+    incorrectly reject genuine MB23, or risk accepting a forged table later.
+
+    This function NEVER reads an official answer LETTER or author teaching.
+    Its table-mode seed uses only source text, real table, original WebP digest
+    and published-answer PDF digest (a document identity, not the answer key).
+    """
+    payload = {"question": q.get("question"), "options": q.get("options"),
+               "singleQuestionWebpSha256": sha_webp}
+    legacy = digest(json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":")).encode())
+    extraction = q.get("extraction")
+    overlay = extraction.get("correctionOverlay") if isinstance(extraction, dict) else None
+    if not isinstance(overlay, dict) or not any(key in overlay for key in (
+            "sourceTables", "tableTextSha256", "tableEvidencePath")):
+        return legacy
+
+    # Explicit fail-closed dispatch: a future table source cannot claim a
+    # previously approved revision merely by adding unverified table metadata.
+    if q.get("questionId") != "115-00-MB-23" or source is None:
+        return ""
+    if not SHA.fullmatch(str(sha_webp)):
+        return ""
+    rel = "sudu/data/processed/115/review-evidence/115-00-MB-23-table-source-20261103.json"
+    if overlay.get("tableEvidencePath") != rel or q.get("year") != 115:
+        return ""
+    root = Path(source).resolve()
+    evidence_path = root / rel
+    if (not evidence_path.is_file() or evidence_path.is_symlink()
+            or not evidence_path.resolve().is_relative_to(root)):
+        return ""
+    try:
+        raw = evidence_path.read_bytes()
+        # Exact original A table source Git Blob is immutable for this gate.
+        original_oid = hashlib.sha1(
+            b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
+        ).hexdigest()
+        if original_oid != "0f63d6a5f91015dd2b146731c48dce08668c1fa2":
+            return ""
+        evidence = json.loads(raw)
+        if (evidence.get("schemaVersion") != 1
+                or evidence.get("questionId") != q["questionId"]):
+            return ""
+        original = evidence.get("originalTextAndTable")
+        if not isinstance(original, dict):
+            return ""
+        table = original.get("sourceTable")
+        if not isinstance(table, dict) or set(table) != {"title", "columns", "rows"}:
+            return ""
+        columns, rows = table["columns"], table["rows"]
+        if (not isinstance(columns, list) or len(columns) != 3
+                or not all(isinstance(c, str) and c.strip() for c in columns)
+                or not isinstance(rows, list) or len(rows) != 2
+                or any(not isinstance(row, list) or len(row) != 3
+                       or not all(isinstance(cell, str) and cell.strip() for cell in row)
+                       for row in rows)):
+            return ""
+        normalized_table = [{"heading": columns, "rows": rows}]
+        if (q.get("tables") != normalized_table
+                or overlay.get("sourceTables") != normalized_table
+                or original.get("correctedQuestion") != q.get("question")
+                or original.get("originalOptions") != q.get("options")
+                or original.get("sourceTableIsMandatory") is not True):
+            return ""
+        correct_text = digest(json.dumps(
+            {"question": q.get("question"), "options": q.get("options"),
+             "table": table}, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8"))
+        if (correct_text != original.get("correctedTextSourceSha256")
+                or correct_text != overlay.get("tableTextSha256")
+                or correct_text != (q.get("textQaEvidence") or {}).get("originalTableSha256")):
+            return ""
+        pdf_digest = pdf_sha(q, "answer")
+        if not SHA.fullmatch(pdf_digest):
+            return ""
+        seed = ("ROLE_A_115_MB23_TABLE_G2_G3_SOURCE_EVIDENCE_V1\n"
+                + correct_text + "\n" + sha_webp + "\n" + pdf_digest)
+        real_revision = digest(seed.encode("utf-8"))
+        if (original.get("sourceRevisionSeed") != seed
+                or original.get("sourceRevisionSha256") != real_revision
+                or overlay.get("questionRevision") != real_revision
+                or (q.get("textQaEvidence") or {}).get("questionRevision") != real_revision):
+            return ""
+        return real_revision
+    except (OSError, ValueError, TypeError, KeyError, UnicodeError):
+        return ""
 
 def shared_material_ids(q: dict) -> tuple[str, ...] | None:
     """115 uses sharedMaterialId; 114 can use assets.sharedMaterialIds."""
@@ -193,11 +303,10 @@ def independently_solved(q: dict, revision: str) -> str:
         return "not_checked"
     return "matched" if s["answer"].upper() == q["officialFinalAnswer"].upper() else "mismatch"
 
-def teaching_complete(q: dict, subject: str, official_answer: str) -> bool:
-    t = q.get("teaching") or {}
-    if not (q.get("teachingQaStatus") == "PASS" and q.get("uiQaStatus") == "PASS"
-            and q.get("studentReleaseApproved") is True
-            and good(t.get("teacherSummary")) and good(t.get("elementarySummary"))
+def teaching_content_complete(t: dict, subject: str, official_answer: str, *,
+                              envelope_calculation_reviewed: object = None) -> bool:
+    """Validate content without modifying bytes used for the teaching digest."""
+    if not (isinstance(t, dict) and good(t.get("teacherSummary")) and good(t.get("elementarySummary"))
             and good(t.get("memory")) and good(t.get("concept")) and good(t.get("extension"))
             and good(t.get("source"))):
         return False
@@ -207,7 +316,17 @@ def teaching_complete(q: dict, subject: str, official_answer: str) -> bool:
     if not all(isinstance(opts[L], dict) and good(opts[L].get("teacher")) and good(opts[L].get("elementary"))
                and good(opts[L].get("reason")) for L in LETTERS):
         return False
-    if t.get("calculationReviewed") is not True or type(t.get("hasExamCalculation")) is not bool:
+    if type(t.get("hasExamCalculation")) is not bool:
+        return False
+    # Older native G5 pre-dates duplication of this attestation into lesson
+    # content. Accept it only from the actual issuer, for an explicitly absent
+    # calculation. Never override a present nested value or relax math lessons.
+    reviewed_non_calculation = (
+        envelope_calculation_reviewed is True and t["hasExamCalculation"] is False
+        and "examCalculation" in t and t["examCalculation"] is None
+        and "calculationReviewed" not in t
+    )
+    if t.get("calculationReviewed") is not True and not reviewed_non_calculation:
         return False
     if t["hasExamCalculation"]:
         c = t.get("examCalculation") or {}
@@ -224,7 +343,19 @@ def teaching_complete(q: dict, subject: str, official_answer: str) -> bool:
     elif t.get("examCalculation"):
         # No irrelevant examples or "no amount" placeholders masquerading as a calculation.
         return False
+    return True
+
+
+def teaching_complete(q: dict, subject: str, official_answer: str, *,
+                      native_g5_applied: bool = False) -> bool:
     evidence = q.get("teachingQaEvidence") or {}
+    if not (q.get("teachingQaStatus") == "PASS" and q.get("uiQaStatus") == "PASS"
+            and q.get("studentReleaseApproved") is True
+            and teaching_content_complete(
+                q.get("teaching") or {}, subject, official_answer,
+                envelope_calculation_reviewed=(
+                    evidence.get("calculationReviewed") if native_g5_applied else None))):
+        return False
     return bool(good(evidence.get("reviewer")) and good(evidence.get("reviewedAt"))
                 and good(evidence.get("evidencePath")) and evidence.get("allFourOptionsReviewed") is True
                 and evidence.get("calculationReviewed") is True)
@@ -476,8 +607,105 @@ def review_document(source: Path, year: int, rel: object, qid: str) -> tuple[dic
     return data,digest(raw)
 
 
+def official_notice_scope_certified(source: Path, year: int, q: dict, proof: dict) -> bool:
+    """Fail-closed TCTE notice-scope check for one 114/115 question.
+
+    The official notice ledger is selected from the matching year's own status
+    file, while the *known* historical document schemas remain separately
+    validated. A paper containing one challenged question is NEVER treated as
+    a paper-wide no-objection statement.
+    """
+    rules = NOTICE_SCHEMA.get(year)
+    if not rules or not isinstance(q, dict) or not isinstance(proof, dict):
+        return False
+    paper = q.get("paperCode")
+    qid = q.get("questionId")
+    if (not isinstance(paper, str) or paper not in (*PAPERS, "09-1", "09-2")
+            or not isinstance(qid, str) or not QID.fullmatch(qid)
+            or not qid.startswith(f"{year}-{paper}-")):
+        return False
+    base = source / f"sudu/data/processed/{year}"
+    status_path = base / "official-confirmation-status.json"
+    if not status_path.is_file() or status_path.is_symlink():
+        return False
+    try:
+        status = read(status_path)
+        if (status.get("schemaVersion") != 1 or status.get("year") != year
+                or status.get("source") != official_source_index(year)):
+            return False
+        record = (status.get("confirmations") or {}).get(paper) or {}
+        state = record.get("officialStatus")
+        if year == 114 and record.get("perQuestionOfficialNoticeScopeEvidenceComplete") is not True:
+            return False
+        if state == "no_objection_submitted":
+            return bool(proof.get("noObjectionForPaper") is True
+                        and record.get("revisionDocumentContent") == "not_applicable"
+                        and proof.get("noCorrectionForThisQuestion") is not True
+                        and proof.get("correctionForQuestionReviewed") is not True)
+        if state != "question_or_answer_confirmation_document_exists":
+            return False
+        if proof.get("noObjectionForPaper") is True:
+            return False
+        if record.get("revisionDocumentContent") != "SHA_BOUND_OFFICIAL_PDF_ALL_PAGES_REVIEWED":
+            return False
+        expected_sha = record.get("revisionDocumentSha256")
+        if (not SHA.fullmatch(str(expected_sha))
+                or proof.get("confirmationPdfSha256") != expected_sha):
+            return False
+        # Only a same-year, flat, dated official evidence filename is allowed.
+        # The historical 114/115 document dates are intentionally not hardcoded.
+        ledger_relative = status.get("officialNoticeEvidencePath")
+        pattern = (rf"sudu/data/processed/{year}/"
+                   rf"QA_{year}_TCTE_OFFICIAL_CONFIRMATION_PDFS_[0-9]{{8}}\.json")
+        if not isinstance(ledger_relative, str) or not re.fullmatch(pattern, ledger_relative):
+            return False
+        ledger_path = source / ledger_relative
+        if (not ledger_path.is_file() or ledger_path.is_symlink()
+                or not ledger_path.resolve().is_relative_to(source.resolve())):
+            return False
+        catalog = read(ledger_path)
+        if (catalog.get("schemaVersion") != 1
+                or catalog.get("year") != year
+                or catalog.get("sourceIndexUrl") != official_source_index(year)
+                or catalog.get(rules["allPagesReviewed"]) is not True):
+            return False
+        rows = [entry for entry in catalog.get("docs", [])
+                if isinstance(entry, dict) and entry.get("paperCode") == paper]
+        if len(rows) != 1:
+            return False
+        doc = rows[0]
+        if (doc.get("pdfSha256") != expected_sha
+                or doc.get("noticeScopeOnly") is not True
+                or doc.get("pageCount") != record.get("revisionDocumentPages")
+                or not isinstance(doc.get("confirmed"), list)
+                or not doc["confirmed"]):
+            return False
+        by_id = {}
+        for item in doc["confirmed"]:
+            name = item.get("questionId") if isinstance(item, dict) else None
+            if (not isinstance(name, str) or not QID.fullmatch(name)
+                    or not name.startswith(f"{year}-{paper}-") or name in by_id):
+                return False
+            by_id[name] = item
+        if qid not in by_id:
+            return (proof.get("noCorrectionForThisQuestion") is True
+                    and proof.get("correctionForQuestionReviewed") is not True)
+        row = by_id[qid]
+        return bool(proof.get("correctionForQuestionReviewed") is True
+                    and proof.get("noCorrectionForThisQuestion") is not True
+                    and row.get(rules["candidateCompared"]) == "MATCHED"
+                    and row.get(rules["answerChange"]) == "NONE_OBSERVED"
+                    and (not rules["requiresNamedFinalAnswerImageQa"]
+                         or (proof.get("officialFinalAnswerImageQaPassed") is True
+                             and row.get("publishedFinalAnswerImageIndependentlyVerified") is True))
+                    and row.get("officialConfirmedAnswer") ==
+                        proof.get("finalAnswer") == q.get("answer"))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def apply_independently_certified_review(source: Path, year: int, q: dict, manifest: dict,
-                                        audit: dict | None) -> dict:
+                                        audit: dict | None, review_policy: dict | None = None) -> dict:
     """Fail closed: a source or answer change invalidates the entire certificate.
 
     Never changes original QID, answer candidate, OCR source, crop or SQLite.
@@ -503,7 +731,26 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
             return q
         docs[key]=value
     ocr,off,blind,teach,ui=[docs[key][0] for key in ("ocr","official","blind","teaching","ui")]
-    revision=text_revision(q,manifest["sha256"])
+    # P0: source-authored PASS, a reviewer field or a signed-teacher string
+    # cannot certify a new student question. The active owner's policy uses a
+    # DIFFERENT AI content reviewer with an authenticated exact evidence receipt.
+    # The distinct-AI reviewer gate is additional to every source/answer/UI
+    # check below; old five remain exact-Git-blob exceptions inside certified().
+    try:
+        from scripts import sudu_independent_review_gate as reviewer_gate
+    except ModuleNotFoundError:
+        import sudu_independent_review_gate as reviewer_gate
+    policy=review_policy if review_policy is not None else reviewer_gate.policy_from_trusted_main()
+    if (not isinstance(policy,dict)
+            or policy.get("reviewMode")!="DISTINCT_AI_CONTENT_RECEIPT_V1"):
+        return q  # Never fall back to old human-teacher signer admission.
+    teaching_rel=audit["evidence"]["teaching"]
+    teaching_raw=(source/teaching_rel).read_bytes()
+    independently_authorized,identity_reason=reviewer_gate.certified(
+        source,audit,q,manifest,teach,teaching_raw,policy=policy)
+    if not independently_authorized:
+        return q
+    revision=text_revision(q,manifest["sha256"],source)
     if not all((
         ocr.get("questionRevision") == revision,
         ocr.get("webpSha256") == manifest["sha256"],
@@ -513,8 +760,8 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
         off.get("officialPdfSha256") == pdf_sha(q,"answer"),
         off.get("finalAnswer") == q.get("answer"),
         off.get("correctionNoticeReviewed") is True,
-        off.get("officialPage") == "https://web1.tcte.edu.tw/EXAM/115_4y/",
-        off.get("noObjectionForPaper") is True,
+        off.get("officialPage") == official_source_index(year),
+        official_notice_scope_certified(source,year,q,off),
         blind.get("questionRevision") == revision,
         blind.get("webpSha256") == manifest["sha256"],
         blind.get("officialAnswerHiddenDuringSolve") is True,
@@ -526,6 +773,14 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
         teach.get("calculationReviewed") is True,
         isinstance(teach.get("content"),dict),
         ui.get("testedQuestionRevision") == revision,
+        # A changed four-option lesson/calculation MUST invalidate the old V4
+        # browser receipt even if the original question/text/WebP did not move.
+        # Missing digest remains allowed ONLY for the five immutable historic
+        # published byte-for-byte review blobs, never for a new AI-E admission.
+        (ui.get("testedTeachingDigest") ==
+             reviewer_gate.digest(reviewer_gate.canonical(teach.get("content"))) or
+         (identity_reason == "exact_five_historical_students_preserved"
+          and ui.get("testedTeachingDigest") is None)),
         ui.get("browserSmokePassed") is True,
         ui.get("rwdPassed") is True,
         ui.get("verifiedYearQaMode") is True,
@@ -560,14 +815,69 @@ def apply_independently_certified_review(source: Path, year: int, q: dict, manif
             "auditEvidenceSha256":docs["blind"][1]},
         "teaching":teach["content"],"teachingQaStatus":"PASS",
         "teachingQaEvidence":{**ev("teaching"),"allFourOptionsReviewed":True,
-                              "calculationReviewed":True},
+                              "calculationReviewed":teach["calculationReviewed"]},
         "uiQaStatus":"PASS",
         "uiQaEvidence":ev("ui"),"studentReleaseApproved":True
     })
     return reviewed
 
 
-def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
+
+def final_review_authorized(source: Path, q: dict, item: dict, audit: dict | None,
+                            revision: str, review_policy: dict | None = None) -> tuple[bool, str]:
+    """Final admission guard: source PASS flags and overlay pass-through are not authority."""
+    try:
+        try:
+            from scripts import sudu_independent_review_gate as reviewer_gate
+        except ModuleNotFoundError:
+            import sudu_independent_review_gate as reviewer_gate
+        policy = review_policy if review_policy is not None else reviewer_gate.policy_from_trusted_main()
+        if not isinstance(policy, dict) or policy.get("reviewMode") != "DISTINCT_AI_CONTENT_RECEIPT_V1":
+            return False, "trusted_ai_review_policy_missing"
+        def evidence(proof):
+            if not isinstance(proof, dict) or not certificate_exists(
+                    source, proof, "evidencePath", "evidenceSha256"):
+                raise ValueError("missing SHA-pinned evidence")
+            rel = Path(proof["evidencePath"])
+            path = source / rel
+            root = source.resolve()
+            if (rel.suffix != ".json" or not path.resolve().is_relative_to(root)
+                    or any(p.is_symlink() for p in (path, *path.parents) if p != root.parent)):
+                raise ValueError("unsafe evidence path")
+            raw = path.read_bytes()
+            doc = json.loads(raw, object_pairs_hook=reviewer_gate._no_duplicate_keys)
+            if not isinstance(doc, dict):
+                raise ValueError("invalid evidence object")
+            return doc, raw
+        teaching, raw_teaching = evidence(q.get("teachingQaEvidence"))
+        if (teaching.get("questionRevision") != revision
+                or teaching.get("content") != q.get("teaching")):
+            return False, "teaching_document_not_current_content"
+        authorized, reason = reviewer_gate.certified(
+            source, audit, q, item, teaching, raw_teaching, policy=policy)
+        if not authorized:
+            return False, reason
+        ui, _ = evidence(q.get("uiQaEvidence"))
+        if ui.get("testedQuestionRevision") != revision:
+            return False, "ui_question_revision_mismatch"
+        digest_now = reviewer_gate.digest(reviewer_gate.canonical(q["teaching"]))
+        tested = ui.get("testedTeachingDigest")
+        if tested != digest_now and not (
+                reason == "exact_five_historical_students_preserved" and tested is None):
+            return False, "ui_teaching_digest_mismatch"
+        if reason != "exact_five_historical_students_preserved":
+            if ui.get("g8BridgeSchema") != "AUTHENTICATED_G8_BRIDGE_V1":
+                return False, "authenticated_formal_g8_receipt_required"
+            try:
+                from scripts import sudu_g8_release_bridge as bridge
+            except ModuleNotFoundError:
+                import sudu_g8_release_bridge as bridge
+            bridge.verify_native_ui_receipt(source, q, item, audit, ui)
+        return True, reason
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, UnicodeError):
+        return False, "independent_final_admission_evidence_invalid"
+
+def snapshot(src: Path, output: Path, year: int, source_sha: str, review_policy: dict | None = None, *, diagnostics: dict | None = None) -> dict:
     d = src / f"sudu/data/processed/{year}"
     bank, manifest = read(d / "questions.json"), read(d / "webp-manifest.json")
     inventory = read(d / "inventory.json")
@@ -591,7 +901,11 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
             raise ValueError(f"Duplicate stable question ID: {qid}")
         seen.add(qid)
         item = entries.get(qid)
-        q = apply_independently_certified_review(src,year,q,item,certified_reviews.get(qid))
+        reviewed = apply_independently_certified_review(src,year,q,item,certified_reviews.get(qid),review_policy)
+        # The overlay returns a fresh dict only after native issuer and
+        # review authorization checks. Source-only QA flags cannot opt in.
+        native_g5_applied = reviewed is not q
+        q = reviewed
         qa_per_subject[subject]["candidate"] += 1
         image_ok = image_proof(q, item, shared, src)
         if individual_image_proof(q,item,src):
@@ -614,21 +928,29 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
                 "reviewStage":"image_qa_pass_only",
             })
             qa_per_subject[subject]["imagePreviewReady"] += 1
-        revision = text_revision(q, item.get("sha256", "") if item else "")
+        revision = text_revision(q, item.get("sha256", "") if item else "", src)
         ocr_ok, official_ok = source_proof(q,image_ok,db_good,revision)
         qa_per_subject[subject]["ocrQaPass"] += int(ocr_ok)
         qa_per_subject[subject]["finalAnswerQaPass"] += int(official_ok)
         solve = independently_solved(q,revision)
         ai[solve] += 1
+        if diagnostics is not None:
+            diagnostics[qid] = {"solve": solve, "ocr": ocr_ok, "official": official_ok}
         reason = ("image_pending" if not image_ok else "ocr_or_db_pending" if not ocr_ok
                   else "official_final_pending" if not official_ok else "ai_"+solve if solve != "matched"
                   else "teaching_pending")
         if not (ocr_ok and official_ok and solve == "matched"
-                and teaching_complete(q,subject,str(q.get("officialFinalAnswer","")).upper())):
+                and teaching_complete(q,subject,str(q.get("officialFinalAnswer","")).upper(),
+                                      native_g5_applied=native_g5_applied)):
             blocked.append({"id":qid,"reason":reason})
             continue
         if not certificates_complete(src,q,item,shared):
             blocked.append({"id":qid,"reason":"sha_pinned_qa_certificate_missing"})
+            continue
+        authorized, authorization_reason = final_review_authorized(
+            src, q, item, certified_reviews.get(qid), revision, review_policy)
+        if not authorized:
+            blocked.append({"id":qid,"reason":"independent_review_"+authorization_reason})
             continue
         rel = item["output"]
         if not verify_bytes(src,rel,item["sha256"]):
@@ -645,6 +967,10 @@ def snapshot(src: Path, output: Path, year: int, source_sha: str) -> dict:
         approved_files.add(target.resolve())
         released.append(public_question(q,year,subject,location))
         qa_per_subject[subject]["studentReady"] += 1
+    if diagnostics is not None:
+        for issue in blocked:
+            if issue["id"] in diagnostics:
+                diagnostics[issue["id"]]["reason"] = issue["reason"]
     expected = int(inventory.get("expected",manifest.get("expected",COUNT[year])))
     if expected != COUNT[year] or len(questions) != expected or len(entries) != expected or len(seen) != expected:
         raise ValueError(f"{year} mismatch expected/candidates/manifest/IDs: {expected}/{len(questions)}/{len(entries)}/{len(seen)}")
@@ -696,13 +1022,17 @@ def publication_provenance(source_sha: str, source_tree_signature: str = "") -> 
     }
 
 
-def stage(source: Path, dest: Path, source_sha: str, source_tree_signature: str = ""):
+def stage(source: Path, dest: Path, source_sha: str, source_tree_signature: str = "", *, review_policy: dict | None = None, diagnostics: dict | None = None):
+    if review_policy is not None:
+        from scripts import sudu_independent_review_gate as reviewer_gate
+        if not reviewer_gate._ai_registry_exactly_matches_protected_main_policy(review_policy):
+            raise ValueError("explicit publisher policy must equal current protected main")
     report = { "schemaVersion":1, "dataStage":"qa_verified_only",
         "notYetLiveUntilPagesSuccess":True,
         "provenance": publication_provenance(source_sha, source_tree_signature),
         "years":{}}
     for year in YEARS:
-        report["years"][str(year)] = snapshot(source,dest,year,source_sha)
+        report["years"][str(year)] = snapshot(source,dest,year,source_sha,review_policy,diagnostics=diagnostics)
     dump(dest/"sudu/data/approved/progress.json",report)
     return report
 

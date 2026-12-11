@@ -44,21 +44,40 @@ const snapshot={schemaVersion:1,year:115,expected:205,approvedCount:2,questions:
   for(const [width,height] of sizes){
    await page.setViewportSize({width,height});
    await page.goto(base+'v4-115-multisubject-review-demo.html?year=115');
-   await page.locator('#questionCard .qnum').waitFor();
    await page.waitForFunction(()=>!document.body.classList.contains('verified-year-loading'));
+   assert(await page.locator('#homeView').isVisible(),'115 approved year opens home');
+   assert(await page.locator('#homeSubjectSel').isEnabled());
+   await page.locator('#homeSubjectSel').selectOption({label:'數學 B'});
+   await page.locator('#questionCard .qnum').waitFor();
+   assert(await page.locator('#studyView').isVisible(),'subject selection shows quiz');
+   if(width===360)assert(await page.locator('#explainBtn').isDisabled(),'answer jump disabled before first grading');
    assert.equal(await page.locator('#verifiedStatus').count(),0);
    assert.equal(await page.locator('#verifiedImagePreview').count(),0);
    assert.equal(await page.locator('#verifiedYearNav').count(),0);
    assert.equal(await page.locator('#verifiedPreviewToggle').count(),0);
    assert.equal(await page.locator('#studyView .opt').count(),4);
    const img=page.locator('#questionCard img[data-mock-asset], #questionCard img').first();
-   assert(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0}));
+   // The original WebP is intentionally loading="lazy" and decoding="async":
+   // bring it into view, require a real load and THEN check decode.
+   // Missing/corrupted original bytes must still cause a FAIL.
+   await img.scrollIntoViewIfNeeded();
+   await page.waitForFunction(()=>{
+    const el=document.querySelector('#questionCard img[data-mock-asset], #questionCard img');
+    return Boolean(el && el.complete && el.naturalWidth>0);
+   },null,{timeout:20000});
+   assert(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0}),
+       'Original approved WebP must decode with naturalWidth>0');
    assert(await page.locator('#prevBtn').isDisabled());
    assert(await page.locator('#nextBtn').isEnabled());
    await page.locator('#studyView .opt[data-a="B"]').click();
    await page.locator('#studyView .option-detail').first().waitFor();
    assert.match(await page.locator('#answerCard').innerText(),/國小學生也聽得懂/);
-   assert.match(await page.locator('#answerCard').innerText(),/考題計算式/);
+   assert.equal(await page.locator('#guideCard .guide-block h3').first().innerText(),'考題計算式','worked math is first in guide');
+   assert.equal(await page.locator('#correctAnswer .calculation-step').count(),0,'calculation no longer duplicates correct option');
+   assert.equal(await page.locator('#correctAnswer .option-detail-grid').count(),0,'approved option not duplicated in subject guide');
+   assert(await page.locator('#explainBtn').isEnabled(),'answer jump enabled after grading');
+   assert(await page.locator('#guideCard .calculation-step').count()>=5,'full worked steps retained');
+   assert.equal(await page.locator('#memoryWrap, #memoryCard').count(),0,'no memory card in approved year');
    const wrong=await page.locator('#studyView .opt.wrong').count();
    assert(wrong>=1,'selected wrong answer should be styled red');
    await page.locator('#nextBtn').click();
@@ -66,8 +85,9 @@ const snapshot={schemaVersion:1,year:115,expected:205,approvedCount:2,questions:
    assert(await page.locator('#nextBtn').isDisabled());
    await page.locator('#studyView .opt[data-a="C"]').click();
    await page.locator('#studyView .option-detail').first().waitFor();
-   assert(!/考題計算式/.test(await page.locator('#answerCard').innerText()),
-      'Non-calculating question must not render empty calculation block');
+   assert.equal(await page.locator('#guideCard .calculation-step').count(),0,
+      'Non-calculating question must not render an empty calculation block');
+   assert.equal((await page.locator('#guideCard .guide-block h3').allTextContents()).includes('考題計算式'),false);
    for(const theme of ['light','dark']){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
     const d=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));

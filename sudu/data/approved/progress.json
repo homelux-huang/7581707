@@ -3,10 +3,10 @@
   "notYetLiveUntilPagesSuccess": true,
   "provenance": {
     "certificationSchemaVersion": "student-reviewed-batch-v1",
-    "commit": "a36faf67163901008805f47a7a7a54017626ac76",
-    "publisherCodeSha256": "877e5042632001f73c1f95890e93993825c913d0a62f535b08d6fe749bb41d47",
+    "commit": "16d04a0d642fb433de289417a22c3050aa3e52b6",
+    "publisherCodeSha256": "aa7a774e8f0dde288210a5c584b874a7ded3d45d008d023abf7494dc133232d8",
     "ref": "qa/114-115-official-visual-review",
-    "sourceTreeSignature": "3ae2f9452711b70727e97622c7b460730c7a84658ae2e5a419188b4f71a80f6d"
+    "sourceTreeSignature": "30e368b6c4679f7f087b4f6c4908c0669963c1ec6c9c3f21d658aedab7021573"
   },
   "schemaVersion": 1,
   "years": {
@@ -20,20 +20,20 @@
       "expected": 205,
       "imagePreviewCount": 9,
       "imagePreviewPercent": 4.4,
-      "imageQaPercent": 11.7,
+      "imageQaPercent": 16.1,
       "ocrCandidate": 205,
       "ocrQaPass": 0,
       "officialCandidateMatches": 205,
       "officialFinalQaPass": 0,
       "pending": 205,
       "pendingReasonCounts": {
-        "image_pending": 181,
-        "ocr_or_db_pending": 24
+        "image_pending": 172,
+        "ocr_or_db_pending": 33
       },
       "reviewStatus": "not_all_gates_passed",
-      "sharedWebpQaPass": 0,
-      "sharedWebpTotal": 1,
-      "sourceSha": "a36faf67163901008805f47a7a7a54017626ac76",
+      "sharedWebpQaPass": 1,
+      "sharedWebpTotal": 2,
+      "sourceSha": "16d04a0d642fb433de289417a22c3050aa3e52b6",
       "subjects": {
         "商業概論": {
           "candidate": 25,
@@ -51,7 +51,7 @@
           "imagePreviewReady": 9,
           "ocrQaPass": 0,
           "studentReady": 0,
-          "webpQaPass": 9
+          "webpQaPass": 18
         },
         "數位科技": {
           "candidate": 25,
@@ -100,33 +100,33 @@
         }
       },
       "webpGenerated": 205,
-      "webpQaPass": 24,
+      "webpQaPass": 33,
       "year": 114
     },
     "115": {
       "aiMismatch": 0,
-      "aiNotChecked": 201,
-      "aiSolvedMatched": 4,
-      "approvedCount": 4,
-      "approvedPercent": 2.0,
+      "aiNotChecked": 200,
+      "aiSolvedMatched": 5,
+      "approvedCount": 5,
+      "approvedPercent": 2.4,
       "candidate": 205,
       "expected": 205,
       "imagePreviewCount": 119,
       "imagePreviewPercent": 58.0,
       "imageQaPercent": 68.8,
       "ocrCandidate": 205,
-      "ocrQaPass": 4,
+      "ocrQaPass": 5,
       "officialCandidateMatches": 205,
-      "officialFinalQaPass": 4,
-      "pending": 201,
+      "officialFinalQaPass": 5,
+      "pending": 200,
       "pendingReasonCounts": {
         "image_pending": 80,
-        "ocr_or_db_pending": 121
+        "ocr_or_db_pending": 120
       },
       "reviewStatus": "not_all_gates_passed",
-      "sharedWebpQaPass": 4,
+      "sharedWebpQaPass": 5,
       "sharedWebpTotal": 20,
-      "sourceSha": "a36faf67163901008805f47a7a7a54017626ac76",
+      "sourceSha": "16d04a0d642fb433de289417a22c3050aa3e52b6",
       "subjects": {
         "商業概論": {
           "candidate": 25,
@@ -158,10 +158,10 @@
         "數學 B": {
           "candidate": 25,
           "expected": 0,
-          "finalAnswerQaPass": 4,
+          "finalAnswerQaPass": 5,
           "imagePreviewReady": 25,
-          "ocrQaPass": 4,
-          "studentReady": 4,
+          "ocrQaPass": 5,
+          "studentReady": 5,
           "webpQaPass": 25
         },
         "會計學": {
