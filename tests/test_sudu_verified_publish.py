@@ -1,0 +1,441 @@
+"""Automated final-release admission tests: empty QA is not a green light."""
+import copy
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts import sudu_verified_publish as v
+
+class FrozenE11TeachingTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("WORK_G8_FROZEN_SOURCE"), "frozen QA checkout required")
+    def test_original_e11_g5_bytes_and_teaching_digest_unchanged(self):
+        path=Path(os.environ["WORK_G8_FROZEN_SOURCE"])/(
+            "sudu/data/processed/114/review-evidence/114-00-E-11-teaching-publisher-20261113.json")
+        raw=path.read_bytes()
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "67f15c7afd096d379b96b42cd30f7032ae3e6a2a58bf9e94f7aff0fbf879001b")
+        issuer=json.loads(raw)
+        content=issuer["content"]
+        from scripts import sudu_independent_review_gate as gate
+        canonical=gate.canonical(content)
+        self.assertEqual(gate.digest(canonical),
+                         "ade6afe6e6791c632f566fc3612dca7d66d06f16d33e0cfdc37fc58c8b75ebdb")
+        self.assertIs(issuer["calculationReviewed"],True)
+        self.assertNotIn("calculationReviewed",content)
+        self.assertFalse(v.teaching_content_complete(content,"英文","A"))
+        self.assertTrue(v.teaching_content_complete(content,"英文","A",
+                            envelope_calculation_reviewed=issuer["calculationReviewed"]))
+        self.assertEqual(gate.canonical(content),canonical)
+        self.assertEqual(path.read_bytes(),raw)
+
+
+class VerifiedPublicationTests(unittest.TestCase):
+    def setUp(self):
+        self.q = {
+            "questionId":"115-09-2-27","year":115,"paperCode":"09-2",
+            "originalQuestionNumber":27,"subject":"經濟學",
+            "question":"買兩份各30元的點心，總花費多少？",
+            "options":["30","60","90","120"],
+            "officialFinalAnswer":"B","answerVerified":True,"officialCorrectionChecked":True,
+            "questionVerified":True,"textQaStatus":"PASS","teachingQaStatus":"PASS","uiQaStatus":"PASS",
+            "studentReleaseApproved":True,
+            "questionProvenance":{"officialPdfSha256":"a"*64,"pixelSourceSha256":"b"*64},
+            "answerProvenance":{"officialPdfSha256":"c"*64},
+            "teaching":{
+                "teacherSummary":"依題目條件，數量乘單價","elementarySummary":"每個三十，買兩個就加兩次",
+                "memory":"單價乘數量","concept":"乘法","extension":"也能用重複加法",
+                "source":"高職課本｜頁數待核對",
+                "optionExplanations":{l:{"teacher":"代回題目驗算","elementary":"一個一個數","reason":"與題意比較"} for l in "ABCD"},
+                "calculationReviewed":True,"hasExamCalculation":True,
+                "examCalculation":{"given":["2份","每份30元"],"formulaUse":"總價＝單價×數量",
+                    "substitution":["30元×2"],"steps":["30＋30＝60"],"result":"60",
+                    "unit":"元","option":"B"},
+            },
+            "teachingQaEvidence":{"reviewer":"reviewer","reviewedAt":"2026-10-22",
+                                  "evidencePath":"audit.md","allFourOptionsReviewed":True,
+                                  "calculationReviewed":True},
+        }
+        self.revision=v.text_revision(self.q,"d"*64)
+        self.q["textQaEvidence"]={"questionRevision":self.revision,"sourceImageSha256":"b"*64,
+                                  "reviewer":"reviewer","reviewedAt":"2026-10-22","evidencePath":"ocr-audit.md"}
+        self.q["officialFinalQaEvidence"]={"answerPdfSha256":"c"*64,"finalCorrectionsReviewed":True,
+                                           "reviewer":"reviewer","reviewedAt":"2026-10-22","evidencePath":"official-audit.md"}
+        self.q["independentSolve"]={"solvedWithoutOfficialAnswer":True,"officialAnswerHiddenDuringSolve":True,
+                 "questionRevision":self.revision,"solvedAt":"2026-10-22","solver":"independent-model",
+                 "reasoning":"Two units at 30 each make 60","auditEvidencePath":"blind-solve.md","answer":"B"}
+
+    def test_canonical_subject_split(self):
+        self.assertEqual(v.stable(self.q,115),("115-09-2-27","經濟學"))
+        self.assertEqual(v.subject_for(114,"09-1",26),"數位科技")
+        self.assertIsNone(v.stable(self.q,114))
+
+    def test_independent_answer_mismatch_not_approved(self):
+        self.assertEqual(v.independently_solved(self.q,self.revision),"matched")
+        self.q["independentSolve"]["answer"]="C"
+        self.assertEqual(v.independently_solved(self.q,self.revision),"mismatch")
+        self.q["independentSolve"]["solvedWithoutOfficialAnswer"]=False
+        self.assertEqual(v.independently_solved(self.q,self.revision),"not_checked")
+
+    def test_version_change_invalidates_answer(self):
+        self.q["question"]="changed prompt"
+        self.assertEqual(v.independently_solved(self.q,v.text_revision(self.q,"d"*64)),"not_checked")
+
+    def test_calculation_only_when_really_calculated(self):
+        self.assertTrue(v.teaching_complete(self.q,"經濟學","B"))
+        public=v.public_question(self.q,115,"經濟學","data/approved/webp/115/test.webp")
+        self.assertTrue(public["examCalculation"]["hasExamCalculation"])
+        self.assertIn("代入：30元×2",public["examCalculation"]["lines"])
+        self.q["teaching"]["hasExamCalculation"]=False
+        self.assertFalse(v.teaching_complete(self.q,"經濟學","B"))
+        self.q["teaching"]["examCalculation"]=None
+        self.assertTrue(v.teaching_complete(self.q,"經濟學","B"))
+        self.assertIsNone(v.public_question(self.q,115,"經濟學","x.webp")["examCalculation"])
+
+    def test_envelope_attestation_is_narrow_and_not_inline_authority(self):
+        lesson=copy.deepcopy(self.q["teaching"])
+        lesson.pop("calculationReviewed")
+        # Math lessons still require their nested attestation and full payload.
+        self.assertFalse(v.teaching_content_complete(lesson,"經濟學","B",
+                                    envelope_calculation_reviewed=True))
+        lesson.update(hasExamCalculation=False,examCalculation=None)
+        self.q["teaching"]=lesson
+        self.assertFalse(v.teaching_complete(self.q,"經濟學","B"))
+        self.assertTrue(v.teaching_complete(self.q,"經濟學","B",native_g5_applied=True))
+        for invalid in (False,None,1,"true"):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(v.teaching_content_complete(lesson,"經濟學","B",
+                                            envelope_calculation_reviewed=invalid))
+                self.assertFalse(v.teaching_content_complete({**lesson,"calculationReviewed":invalid},
+                                            "經濟學","B",envelope_calculation_reviewed=True))
+        for conflicting in (False,0,{},[],{"result":"30"}):
+            with self.subTest(conflicting=conflicting):
+                self.assertFalse(v.teaching_content_complete({**lesson,"examCalculation":conflicting},
+                                            "經濟學","B",envelope_calculation_reviewed=True))
+        for absent in ("hasExamCalculation","examCalculation"):
+            with self.subTest(absent=absent):
+                self.assertFalse(v.teaching_content_complete(
+                    {k:x for k,x in lesson.items() if k!=absent},"經濟學","B",
+                    envelope_calculation_reviewed=True))
+
+    def test_answer_and_ocr_require_independent_evidence(self):
+        self.assertEqual(v.source_proof(self.q,True,True,self.revision),(True,True))
+        self.assertEqual(v.source_proof(self.q,False,True,self.revision),(False,True))
+        self.q["answerVerified"]=False
+        self.assertFalse(v.source_proof(self.q,True,True,self.revision)[1])
+
+    def test_public_serialization_rejects_incomplete_options(self):
+        self.q["teaching"]["optionExplanations"].pop("D")
+        self.assertFalse(v.teaching_complete(self.q,"經濟學","B"))
+
+    def test_image_preview_certificate_is_not_answer_qa(self):
+        import hashlib, json
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            path=root/"sudu/data/processed/114/visual-review.json"
+            path.parent.mkdir(parents=True)
+            record={"questionId":"114-00-C-02","webpSha256":"f"*64,
+                    "webpPath":"sudu/data/processed/114/webp-v1/00-C/114-00-C-02.webp",
+                    "result":"PASS"}
+            path.write_text(json.dumps({"records":[record]}))
+            item={"sha256":"f"*64,"output":record["webpPath"],
+                  "visualReviewEvidence":{"reference":str(path.relative_to(root)),
+                                          "reviewedSha256":"f"*64}}
+            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
+            record["result"]="PENDING"
+            path.write_text(json.dumps({"records":[record]}))
+            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
+            record["result"]="PASS"
+            path.write_text(json.dumps({"records":[record]}))
+            item["visualReviewEvidence"]["referenceSha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
+            item["visualReviewEvidence"]["referenceSha256"]="0"*64
+            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
+
+    def test_importer_sha_revokes_stale_schema_snapshots(self):
+        import hashlib
+        provenance=v.publication_provenance("f"*40, "e"*64)
+        self.assertEqual(provenance["commit"], "f"*40)
+        self.assertEqual(provenance["sourceTreeSignature"], "e"*64)
+        self.assertEqual(provenance["publisherCodeSha256"],
+                         hashlib.sha256(Path(v.__file__).read_bytes()).hexdigest())
+
+    def test_zero_does_not_mean_year_complete(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            for year in (114,115):
+                v.dump(root/f"sudu/data/approved/{year}.json",{"year":year,"expected":205,"questions":[],"approvedCount":0})
+            for year in (114,115):
+                v.dump(root/f"sudu/data/approved/preview/{year}.json",{
+                    "schemaVersion":1,"year":year,"expected":205,
+                    "imagePreviewCount":0,"questions":[]
+                })
+            v.dump(root/"sudu/data/approved/progress.json",{
+                "years":{"114":{"approvedCount":0,"imagePreviewCount":0},
+                         "115":{"approvedCount":0,"imagePreviewCount":0}}
+            })
+            self.assertIsNotNone(v.site_check(root))
+
+    def test_114_115_aliases_and_cross_question_path_traversal(self):
+        self.assertEqual(v.image_sha({"assets":{"sha256":"e"*64}}),"e"*64)
+        self.assertEqual(v.pdf_sha({"questionProvenance":{"pdfSha256":"a"*64}},"question"),"a"*64)
+        self.assertTrue(v.asset_rel_ok("sudu/data/processed/115/webp-v2/09-2/115-09-2-27.webp",115,"115-09-2-27","single"))
+        self.assertFalse(v.asset_rel_ok("sudu/data/processed/115/webp-v2/09-2/115-09-2-28.webp",115,"115-09-2-27","single"))
+        self.assertFalse(v.asset_rel_ok("../../private/secrets.webp",115,"115-09-2-27","single"))
+        self.assertFalse(v.asset_rel_ok("sudu/data/processed/114/webp-v1/09-2/114-09-2-27.webp",115,"115-09-2-27","single"))
+        self.assertEqual(v.shared_material_ids({"sharedMaterialId":"115-00-C-SHARED-11-15"}),("115-00-C-SHARED-11-15",))
+        self.assertEqual(v.shared_material_ids({"assets":{"sharedMaterialIds":["114-09-2-SHARED-1-2"]}}),("114-09-2-SHARED-1-2",))
+
+
+class PerQuestionOfficialCorrectionScopeTests(unittest.TestCase):
+    """Prove correction papers fail closed; other questions are not blocked."""
+
+    def fixture(self,root,confirmation=True):
+        p=root/"sudu/data/processed/115"
+        p.mkdir(parents=True,exist_ok=True)
+        official_sha="b0a3f02ce083442ce67f48eb7355aa245d43199bc86677862c0861e0e8027133"
+        v.dump(p/"official-confirmation-status.json",{
+            "schemaVersion":1,"year":115,
+            "source":"https://web1.tcte.edu.tw/EXAM/115_4y/",
+            "confirmations":{
+                "00-MB":{"officialStatus":"no_objection_submitted",
+                         "revisionDocumentContent":"not_applicable"},
+                "09-2":{"officialStatus":"question_or_answer_confirmation_document_exists",
+                        "revisionDocumentContent":"SHA_BOUND_OFFICIAL_PDF_ALL_PAGES_REVIEWED",
+                        "revisionDocumentSha256":official_sha,"revisionDocumentPages":3}
+            },
+            "officialNoticeEvidencePath":"sudu/data/processed/115/QA_115_TCTE_OFFICIAL_CONFIRMATION_PDFS_20261023.json"
+        })
+        if confirmation:
+            v.dump(p/"QA_115_TCTE_OFFICIAL_CONFIRMATION_PDFS_20261023.json",{
+                "schemaVersion":1,"year":115,"allPagesInThreeDocumentsReviewed":True,
+                "sourceIndexUrl":"https://web1.tcte.edu.tw/EXAM/115_4y/",
+                "docs":[{"paperCode":"09-2","pdfSha256":official_sha,
+                         "pageCount":3,"noticeScopeOnly":True,
+                         "confirmed":[
+                             {"questionId":"115-09-2-06","officialConfirmedAnswer":"D",
+                              "comparedToOfficialPublishedTableCandidate":"MATCHED",
+                              "changeFromPublishedAnswer":"NONE_OBSERVED"},
+                             {"questionId":"115-09-2-28","officialConfirmedAnswer":"A",
+                              "comparedToOfficialPublishedTableCandidate":"MATCHED",
+                              "changeFromPublishedAnswer":"NONE_OBSERVED"},
+                             {"questionId":"115-09-2-44","officialConfirmedAnswer":"A",
+                              "comparedToOfficialPublishedTableCandidate":"MATCHED",
+                              "changeFromPublishedAnswer":"NONE_OBSERVED"}
+                         ]}]
+            })
+        return official_sha
+
+    def test_09_2_q34_is_unaffected_but_not_no_objection_paper(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            sha=self.fixture(root)
+            q={"questionId":"115-09-2-34","paperCode":"09-2","answer":"A"}
+            proof={"noCorrectionForThisQuestion":True,"confirmationPdfSha256":sha,"finalAnswer":"A"}
+            self.assertTrue(v.official_notice_scope_certified(root,115,q,proof))
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,{
+                **proof,"noObjectionForPaper":True}))
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,{
+                **proof,"confirmationPdfSha256":"0"*64}))
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,{
+                **proof,"noCorrectionForThisQuestion":False}))
+            self.assertFalse(v.official_notice_scope_certified(root,114,q,proof))
+
+    def test_named_notice_q28_is_never_accidentally_unaffected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            sha=self.fixture(root)
+            q={"questionId":"115-09-2-28","paperCode":"09-2","answer":"A"}
+            base={"noCorrectionForThisQuestion":True,"confirmationPdfSha256":sha,"finalAnswer":"A"}
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,base))
+            self.assertTrue(v.official_notice_scope_certified(root,115,q,{
+                **base,"noCorrectionForThisQuestion":False,"correctionForQuestionReviewed":True}))
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,{
+                **base,"noCorrectionForThisQuestion":False,"correctionForQuestionReviewed":True,
+                "finalAnswer":"C"}))
+
+    def test_00_mb_no_objection_requires_actual_official_no_objection(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            self.fixture(root)
+            q={"questionId":"115-00-MB-05","paperCode":"00-MB","answer":"B"}
+            self.assertTrue(v.official_notice_scope_certified(root,115,q,{"noObjectionForPaper":True}))
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,{"noCorrectionForThisQuestion":True}))
+
+    def test_no_ledger_or_incomplete_notice_blocks_any_claim(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            sha=self.fixture(root,confirmation=False)
+            q={"questionId":"115-09-2-34","paperCode":"09-2","answer":"A"}
+            proof={"noCorrectionForThisQuestion":True,"confirmationPdfSha256":sha,"finalAnswer":"A"}
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,proof))
+            self.fixture(root,confirmation=True)
+            file=root/"sudu/data/processed/115/QA_115_TCTE_OFFICIAL_CONFIRMATION_PDFS_20261023.json"
+            data=v.read(file);data["allPagesInThreeDocumentsReviewed"]=False;v.dump(file,data)
+            self.assertFalse(v.official_notice_scope_certified(root,115,q,proof))
+
+
+
+class YearRoutedOfficialNoticeSafetyTests(unittest.TestCase):
+    """Synthetic 114/115 positive and negative tests; NEVER student approval."""
+
+    def fixture(self, root, year):
+        from copy import deepcopy
+        self.assertIn(year, v.YEARS)
+        p = root / f"sudu/data/processed/{year}"
+        p.mkdir(parents=True, exist_ok=True)
+        sha = "c" * 64
+        paper = "00-E"
+        qid = f"{year}-{paper}-26" if year == 114 else f"{year}-{paper}-34"
+        candidate = {"questionId": qid, "officialConfirmedAnswer": "C",
+                     "publishedFinalAnswerImageIndependentlyVerified": year == 114,
+                     "comparedToExistingOfficialPdfTextCandidate": "MATCHED",
+                     "changeFromExistingOfficialPdfTextCandidate": "NONE_OBSERVED",
+                     "comparedToOfficialPublishedTableCandidate": "MATCHED",
+                     "changeFromPublishedAnswer": "NONE_OBSERVED"}
+        filename = f"QA_{year}_TCTE_OFFICIAL_CONFIRMATION_PDFS_20261103.json"
+        rel = f"sudu/data/processed/{year}/{filename}"
+        status = {"schemaVersion": 1, "year": year,
+                  "source": v.official_source_index(year),
+                  "officialNoticeEvidencePath": rel,
+                  "confirmations": {
+                      "00-E": {"officialStatus": "question_or_answer_confirmation_document_exists",
+                               "revisionDocumentContent": "SHA_BOUND_OFFICIAL_PDF_ALL_PAGES_REVIEWED",
+                               "revisionDocumentSha256": sha,
+                               "revisionDocumentPages": 1,
+                               "perQuestionOfficialNoticeScopeEvidenceComplete": True},
+                      "00-MB": {"officialStatus": "no_objection_submitted",
+                                "revisionDocumentContent": "not_applicable",
+                                "perQuestionOfficialNoticeScopeEvidenceComplete": True}}}
+        catalog = {"schemaVersion": 1, "year": year,
+                   "sourceIndexUrl": v.official_source_index(year),
+                   "allPagesInFourDocumentsReviewed": True,
+                   "allPagesInThreeDocumentsReviewed": True,
+                   "docs": [{"paperCode": "00-E", "pdfSha256": sha,
+                             "noticeScopeOnly": True, "pageCount": 1,
+                             "confirmed": [deepcopy(candidate)]}]}
+        v.dump(p/"official-confirmation-status.json", status)
+        v.dump(p/filename, catalog)
+        return p, filename, status, catalog, sha, qid
+
+    def test_both_years_official_indexes_are_distinct(self):
+        self.assertEqual(v.official_source_index(114),
+                         "https://web1.tcte.edu.tw/EXAM/114_4y/")
+        self.assertEqual(v.official_source_index(115),
+                         "https://web1.tcte.edu.tw/EXAM/115_4y/")
+        self.assertIsNone(v.official_source_index(113))
+
+    def test_114_and_115_challenged_and_unchallenged(self):
+        for year in v.YEARS:
+            with self.subTest(year=year), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                _, _, _, _, sha, named_qid = self.fixture(root, year)
+                named = {"questionId": named_qid, "paperCode": "00-E", "answer": "C"}
+                other = {"questionId": f"{year}-00-E-12", "paperCode": "00-E", "answer": "C"}
+                base = {"confirmationPdfSha256": sha, "finalAnswer": "C"}
+                named_proof = {**base, "correctionForQuestionReviewed": True,
+                               "officialFinalAnswerImageQaPassed": True}
+                self.assertTrue(v.official_notice_scope_certified(root, year, named, named_proof))
+                self.assertTrue(v.official_notice_scope_certified(
+                    root, year, other, {**base, "noCorrectionForThisQuestion": True}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, year, named, {**base, "noCorrectionForThisQuestion": True}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, year, other, {**base, "noObjectionForPaper": True}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, year, named, {**named_proof, "finalAnswer": "A"}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, year, named, {**named_proof, "confirmationPdfSha256": "0" * 64}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, 115 if year == 114 else 114, named, named_proof))
+                self.assertFalse(v.official_notice_scope_certified(root, 113, named, named_proof))
+                no_objection = {"questionId": f"{year}-00-MB-11",
+                                "paperCode": "00-MB", "answer": "B"}
+                self.assertTrue(v.official_notice_scope_certified(
+                    root, year, no_objection, {"noObjectionForPaper": True}))
+                self.assertFalse(v.official_notice_scope_certified(
+                    root, year, no_objection, {"noCorrectionForThisQuestion": True}))
+                if year == 114:
+                    self.assertFalse(v.official_notice_scope_certified(
+                        root, year, named, {**named_proof, "officialFinalAnswerImageQaPassed": False}))
+
+    def test_114_named_image_receipt_cannot_be_forged_by_source_boolean(self):
+        # The real historic 114 named E26 row currently has false image QA.
+        # Even a forged source-authored True must not pass without the
+        # independently reviewed named official correction ledger row.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p, filename, _, catalog, sha, qid = self.fixture(root, 114)
+            q = {"questionId": qid, "paperCode": "00-E", "answer": "C"}
+            proof = {"confirmationPdfSha256": sha, "finalAnswer": "C",
+                     "correctionForQuestionReviewed": True,
+                     "officialFinalAnswerImageQaPassed": True}
+            self.assertTrue(v.official_notice_scope_certified(root, 114, q, proof))
+            for flag in (False, None, "true", 1):
+                with self.subTest(independent_flag=flag):
+                    candidate = dict(catalog["docs"][0]["confirmed"][0])
+                    if flag is None:
+                        candidate.pop("publishedFinalAnswerImageIndependentlyVerified")
+                    else:
+                        candidate["publishedFinalAnswerImageIndependentlyVerified"] = flag
+                    changed = {**catalog, "docs": [
+                        {**catalog["docs"][0], "confirmed": [candidate]}]}
+                    v.dump(p/filename, changed)
+                    self.assertFalse(v.official_notice_scope_certified(root, 114, q, proof))
+            # An unaffected QID (E12/E11) must still pass individual
+            # no-correction checks even when another named row lacks image QA.
+            other = {"questionId": "114-00-E-12", "paperCode": "00-E", "answer": "C"}
+            self.assertTrue(v.official_notice_scope_certified(
+                root, 114, other, {"confirmationPdfSha256": sha,
+                                  "finalAnswer": "C",
+                                  "noCorrectionForThisQuestion": True}))
+            v.dump(p/filename, catalog)
+            self.assertFalse(v.official_notice_scope_certified(
+                root, 114, q, {**proof, "officialFinalAnswerImageQaPassed": False}))
+
+    def test_wrong_year_path_pdf_document_and_flags_fail_closed(self):
+        for year in v.YEARS:
+            with self.subTest(year=year), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                p, filename, status, catalog, sha, qid = self.fixture(root, year)
+                q = {"questionId": qid, "paperCode": "00-E", "answer": "C"}
+                proof = {"confirmationPdfSha256": sha, "finalAnswer": "C",
+                         "correctionForQuestionReviewed": True,
+                         "officialFinalAnswerImageQaPassed": True}
+                for mutation in (
+                    {"officialNoticeEvidencePath": f"sudu/data/processed/{115 if year == 114 else 114}/{filename}"},
+                    {"officialNoticeEvidencePath": "../secrets/forged.json"},
+                    {"officialNoticeEvidencePath": f"sudu/data/processed/{year}/QA_{year}_TCTE_OFFICIAL_CONFIRMATION_PDFS_20261103.json/evil"},
+                    {"year": 113},
+                    {"source": v.official_source_index(115 if year == 114 else 114)},
+                ):
+                    with self.subTest(mutation=mutation):
+                        v.dump(p/"official-confirmation-status.json", {**status, **mutation})
+                        self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+                v.dump(p/"official-confirmation-status.json", status)
+                for mutation in (
+                    {"sourceIndexUrl": v.official_source_index(115 if year == 114 else 114)},
+                    {v.NOTICE_SCHEMA[year]["allPagesReviewed"]: False},
+                    {"year": 113},
+                ):
+                    with self.subTest(catalog_mutation=mutation):
+                        v.dump(p/filename, {**catalog, **mutation})
+                        self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+                v.dump(p/filename, catalog)
+                tampered = {**catalog, "docs": [{**catalog["docs"][0], "pdfSha256": "0"*64}]}
+                v.dump(p/filename, tampered)
+                self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+                v.dump(p/filename, catalog)
+                duplicate = {**catalog, "docs": [
+                    {**catalog["docs"][0], "confirmed":
+                     catalog["docs"][0]["confirmed"]*2}]}
+                v.dump(p/filename, duplicate)
+                self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+                (p/filename).unlink()
+                self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+
+
+if __name__ == "__main__":
+    unittest.main()
