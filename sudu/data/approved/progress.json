@@ -1,0 +1,202 @@
+{
+  "dataStage": "qa_verified_only",
+  "notYetLiveUntilPagesSuccess": true,
+  "provenance": {
+    "certificationSchemaVersion": "student-reviewed-batch-v1",
+    "commit": "c0946895eade3438ebf231d88e29bd788cebf774",
+    "publisherCodeSha256": "0a0ab3b39c2475f34d3c043728779c84d8633f1da4ed05a1f7a01628de2fe8f2",
+    "ref": "qa/114-115-official-visual-review",
+    "sourceTreeSignature": "3d2fdc20fa1eb4a40a5a760d98ed2a9088a014dc95251092ae7a37ba1219b1b4"
+  },
+  "schemaVersion": 1,
+  "years": {
+    "114": {
+      "aiMismatch": 0,
+      "aiNotChecked": 205,
+      "aiSolvedMatched": 0,
+      "approvedCount": 0,
+      "approvedPercent": 0.0,
+      "candidate": 205,
+      "expected": 205,
+      "imagePreviewCount": 15,
+      "imagePreviewPercent": 7.3,
+      "imageQaPercent": 16.1,
+      "ocrCandidate": 205,
+      "ocrQaPass": 6,
+      "officialCandidateMatches": 205,
+      "officialFinalQaPass": 6,
+      "pending": 205,
+      "pendingReasonCounts": {
+        "ai_not_checked": 6,
+        "image_pending": 172,
+        "ocr_or_db_pending": 27
+      },
+      "reviewStatus": "not_all_gates_passed",
+      "sharedWebpQaPass": 1,
+      "sharedWebpTotal": 2,
+      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "subjects": {
+        "商業概論": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 0
+        },
+        "國文": {
+          "candidate": 38,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 9,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 18
+        },
+        "數位科技": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 0
+        },
+        "數學 B": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 0
+        },
+        "會計學": {
+          "candidate": 24,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 0
+        },
+        "經濟學": {
+          "candidate": 26,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 0
+        },
+        "英文": {
+          "candidate": 42,
+          "expected": 0,
+          "finalAnswerQaPass": 6,
+          "imagePreviewReady": 6,
+          "ocrQaPass": 6,
+          "studentReady": 0,
+          "webpQaPass": 15
+        }
+      },
+      "webpGenerated": 205,
+      "webpQaPass": 33,
+      "year": 114
+    },
+    "115": {
+      "aiMismatch": 0,
+      "aiNotChecked": 200,
+      "aiSolvedMatched": 5,
+      "approvedCount": 5,
+      "approvedPercent": 2.4,
+      "candidate": 205,
+      "expected": 205,
+      "imagePreviewCount": 119,
+      "imagePreviewPercent": 58.0,
+      "imageQaPercent": 68.8,
+      "ocrCandidate": 205,
+      "ocrQaPass": 11,
+      "officialCandidateMatches": 205,
+      "officialFinalQaPass": 11,
+      "pending": 200,
+      "pendingReasonCounts": {
+        "ai_not_checked": 6,
+        "image_pending": 80,
+        "ocr_or_db_pending": 114
+      },
+      "reviewStatus": "not_all_gates_passed",
+      "sharedWebpQaPass": 5,
+      "sharedWebpTotal": 20,
+      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "subjects": {
+        "商業概論": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 5,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 5
+        },
+        "國文": {
+          "candidate": 38,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 9,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 15
+        },
+        "數位科技": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 7,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 7
+        },
+        "數學 B": {
+          "candidate": 25,
+          "expected": 0,
+          "finalAnswerQaPass": 11,
+          "imagePreviewReady": 25,
+          "ocrQaPass": 11,
+          "studentReady": 5,
+          "webpQaPass": 25
+        },
+        "會計學": {
+          "candidate": 24,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 21,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 23
+        },
+        "經濟學": {
+          "candidate": 26,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 24,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 24
+        },
+        "英文": {
+          "candidate": 42,
+          "expected": 0,
+          "finalAnswerQaPass": 0,
+          "imagePreviewReady": 28,
+          "ocrQaPass": 0,
+          "studentReady": 0,
+          "webpQaPass": 42
+        }
+      },
+      "webpGenerated": 205,
+      "webpQaPass": 141,
+      "year": 115
+    }
+  }
+}
