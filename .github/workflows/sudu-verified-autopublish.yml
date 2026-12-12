@@ -46,6 +46,8 @@ jobs:
           fetch-depth: 1
           filter: blob:none
           sparse-checkout: |
+            sudu/data/original/114
+            sudu/data/original/115
             sudu/data/processed/114
             sudu/data/processed/115
             sudu/DEMO_VISUAL_QA.md
@@ -60,9 +62,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TREE_114="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/114')"
-          TREE_115="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/115')"
-          SIGNATURE="$(printf '%s\n%s\n' "$TREE_114" "$TREE_115" | sha256sum | cut -d' ' -f1)"
+          # Include the actual source-page trees and historical report used by image QA.
+          SOURCE_OBJECTS="$(git -C _source_qa rev-parse \
+            HEAD:sudu/data/original/114 HEAD:sudu/data/original/115 \
+            HEAD:sudu/data/processed/114 HEAD:sudu/data/processed/115 \
+            HEAD:sudu/DEMO_VISUAL_QA.md)"
+          SIGNATURE="$(printf '%s\n' "$SOURCE_OBJECTS" | sha256sum | cut -d' ' -f1)"
           OLD="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("sourceTreeSignature",""))')"
           # A stricter admission importer MUST recheck every previously
           # approved question, even with identical QA source subtrees.
@@ -114,6 +119,53 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Stop before handoff if existing student content would disappear or change
+        if: steps.candidate.outputs.changed == 'true'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import subprocess
+
+          def read_rows(raw, filename, side):
+              rows = {}
+              for row in json.loads(raw)["questions"]:
+                  qid = row["canonicalId"]
+                  if qid in rows:
+                      raise SystemExit(f"{side} {filename}: duplicate QID {qid}")
+                  rows[qid] = row
+              return rows
+
+          def refs(row):
+              return {(item["image"], item["sha256"])
+                      for item in row["sharedImages"]}
+
+          issues = []
+          for year in (114, 115):
+              for kind in ("approved", "preview"):
+                  path = Path("sudu/data/approved")
+                  if kind == "preview":
+                      path /= "preview"
+                  path /= f"{year}.json"
+                  baseline = read_rows(subprocess.check_output(
+                      ["git", "show", f"HEAD:{path.as_posix()}"]), path, "Main")
+                  candidate = read_rows(path.read_bytes(), path, "Candidate")
+                  for qid in sorted(baseline.keys() - candidate.keys()):
+                      issues.append(f"{year} {kind}: missing {qid}")
+                  if kind == "preview":
+                      for qid in sorted(baseline.keys() & candidate.keys()):
+                          old, new = baseline[qid], candidate[qid]
+                          if (old["image"], old["imageSha256"]) != (new["image"], new["imageSha256"]):
+                              issues.append(f"{year} preview: {qid} image changed")
+                          for image, _ in sorted(refs(old) - refs(new)):
+                              issues.append(f"{year} preview: {qid} lost or changed shared image {image}")
+          if issues:
+              raise SystemExit("Sync blocked; confirm withdrawals or recrops by explicit review:\n"
+                               + "\n".join(issues))
+          print("PASS: all main preview IDs, images, shared links and answerable IDs retained")
+          PY
+
       - name: Pin candidate and emit authorized Draft PR handoff (NO RELEASE)
         if: steps.candidate.outputs.changed == 'true'
         shell: bash
