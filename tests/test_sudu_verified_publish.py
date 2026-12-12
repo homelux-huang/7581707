@@ -6,6 +6,9 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
 
 from scripts import sudu_verified_publish as v
 
@@ -30,6 +33,59 @@ class FrozenE11TeachingTests(unittest.TestCase):
                             envelope_calculation_reviewed=issuer["calculationReviewed"]))
         self.assertEqual(gate.canonical(content),canonical)
         self.assertEqual(path.read_bytes(),raw)
+
+
+@unittest.skipUnless(os.environ.get("SUDU_PR14_FROZEN_SOURCE"),
+                     "explicit frozen PR14 QA checkout required")
+class FrozenVisualCorpusTests(unittest.TestCase):
+    def test_all_pinned_legacy_reports_and_real_batch_images(self):
+        root = Path(os.environ["SUDU_PR14_FROZEN_SOURCE"]).resolve()
+        expected = {
+            "sudu/data/processed/114/QA_114_EN_Q06_Q20_SHA_BOUND_DIRECT_VISUAL_20261023.json": 15,
+            "sudu/data/processed/115/QA_115_C_Q06_Q11_15_DIRECT_VISUAL_20261023.json": 7,
+            "sudu/data/processed/114/VISUAL_QA_BATCH_01_2026-10-22.json": 9,
+            "sudu/data/processed/115/VISUAL_QA_BATCH_03_2026-10-22.json": 2,
+            "sudu/DEMO_VISUAL_QA.md": 30,
+            "sudu/data/processed/115/VISUAL_QA_2026-10-22.json": 46,
+            "sudu/data/processed/115/VISUAL_QA_2026-10-22_B2.json": 60,
+        }
+        found = {ref: [] for ref in expected}
+        for year in (114, 115):
+            manifest = v.read(root / f"sudu/data/processed/{year}/webp-manifest.json")
+            shared = manifest["sharedMaterialCrops"]
+            if isinstance(shared, dict):
+                shared = list(shared.values())
+            for item in manifest["items"] + shared:
+                ref = (item.get("visualReviewEvidence") or {}).get("reference")
+                if ref in found:
+                    found[ref].append(item)
+        for ref, count in expected.items():
+            with self.subTest(reference=ref):
+                rows = found[ref]
+                self.assertEqual(len(rows), count)
+                ids = [item.get("questionId") or item.get("sharedMaterialId") for item in rows]
+                self.assertEqual(len(set(ids)), count)
+                passed = []
+                for item, qid in zip(rows, ids):
+                    with self.subTest(qid=qid):
+                        self.assertEqual(item["qaStatus"], "PASS")
+                        self.assertTrue(v.visual_certificate(root, item, qid), (ref, qid))
+                        passed.append(qid)
+                self.assertEqual(len(passed), count)
+                print(f"FROZEN VISUAL CORPUS {ref}: {len(passed)}/{count} PASS")
+        self.assertEqual(sum(expected.values()), 169)
+        aliases = set()
+        for ref in list(expected)[:2]:
+            document = v.read(root / ref)
+            for row in document.get("items", []) + document.get("sharedMaterials", []):
+                criteria = row["criteria"]
+                for complete, isolated in (
+                        ("complete_stem", "no_neighboring_question"),
+                        ("complete_stem", "no_other_question"),
+                        ("shared_passage_both_sections_complete", "no_adjacent_question")):
+                    if criteria.get(complete) is True and criteria.get(isolated) is True:
+                        aliases.add((complete, isolated))
+        self.assertEqual(len(aliases), 3)
 
 
 class VerifiedPublicationTests(unittest.TestCase):
@@ -131,28 +187,295 @@ class VerifiedPublicationTests(unittest.TestCase):
         self.assertFalse(v.teaching_complete(self.q,"經濟學","B"))
 
     def test_image_preview_certificate_is_not_answer_qa(self):
-        import hashlib, json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rel = "sudu/data/processed/114/visual-review.json"
+            path = root / rel
+            qid = "114-00-C-02"
+            image = {
+                "sourcePagePath": "sudu/data/original/114/00-C/page.webp",
+                "reviewedWebpPath": f"sudu/data/processed/114/webp-v1/00-C/{qid}.webp",
+                "cropPixels": [90, 150, 1310, 480],
+            }
+            self._real_visual_fixture(root, image)
+            record = {"questionId": qid, "result": "PASS",
+                      "webpPath": image["reviewedWebpPath"],
+                      "webpSha256": image["reviewedWebpSha256"],
+                      "sourcePagePath": image["sourcePagePath"],
+                      "sourceSha256": image["sourcePageSha256"],
+                      "cropPixels": image["cropPixels"]}
+            path.write_text(json.dumps({"year": 114, "records": [record]}))
+            raw = path.read_bytes()
+            pinned = hashlib.sha256(raw).hexdigest()
+            item = {"sha256": record["webpSha256"], "output": record["webpPath"],
+                    "source": record["sourcePagePath"], "sourceSha256": record["sourceSha256"],
+                    "crop": record["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [1220, 330], "visualReviewEvidence": {
+                        "reference": rel, "reviewedSha256": record["webpSha256"]}}
+            self.assertFalse(v.visual_certificate(root, item, qid))
+            item["visualReviewEvidence"]["referenceSha256"] = pinned
+            self.assertFalse(v.visual_certificate(root, item, qid))
+            # A synthetic pin is unit-test-only; the real pins are exercised
+            # by FrozenVisualCorpusTests against the exact frozen QA checkout.
+            with patch.dict(v._HISTORICAL_LEGACY_RECORDS, {rel: pinned}):
+                self.assertTrue(v.visual_certificate(root, item, qid))
+                item["visualReviewEvidence"].pop("referenceSha256")
+                self.assertTrue(v.visual_certificate(root, item, qid))
+                for field in ("source", "sourceSha256", "crop"):
+                    bad = copy.deepcopy(item)
+                    bad.pop(field)
+                    self.assertFalse(v.visual_certificate(root, bad, qid))
+                for field, value in (("sourceSha256", "0"*64),
+                                     ("crop", [90, 151, 1310, 481]),
+                                     ("outputSize", [1220, 331])):
+                    bad = copy.deepcopy(item)
+                    bad[field] = value
+                    self.assertFalse(v.visual_certificate(root, bad, qid))
+                other = path.with_name("new.json")
+                other.write_bytes(raw)
+                bad = copy.deepcopy(item)
+                bad["visualReviewEvidence"]["reference"] = str(other.relative_to(root))
+                self.assertFalse(v.visual_certificate(root, bad, qid))
+                item["visualReviewEvidence"]["referenceSha256"] = "0"*64
+                self.assertFalse(v.visual_certificate(root, item, qid))
+                changed = {**record, "result": "PENDING"}
+                path.write_text(json.dumps({"year": 114, "records": [changed]}))
+                changed_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                item["visualReviewEvidence"]["referenceSha256"] = changed_hash
+                self.assertFalse(v.visual_certificate(root, item, qid))
+                with patch.dict(v._HISTORICAL_LEGACY_RECORDS, {rel: changed_hash}):
+                    self.assertFalse(v.visual_certificate(root, item, qid))
+                path.write_bytes(raw)
+                item["visualReviewEvidence"]["referenceSha256"] = pinned
+                self.assertTrue(v.visual_certificate(root, item, qid))
+
+    def test_visual_certificate_rejects_duplicate_json_keys_at_any_depth(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rel = "sudu/data/processed/115/evidence.json"
+            path = root / rel
+            qid = "115-00-C-06"
+            row = {"questionId": qid, "result": "PASS",
+                   "sourcePagePath": "sudu/data/original/115/00-C/page.webp",
+                   "reviewedWebpPath": f"sudu/data/processed/115/webp-v2/00-C/{qid}.webp",
+                   "cropPixels": [90, 150, 1310, 480],
+                   "criteria": {"complete_stem": True, "no_other_question": True}}
+            self._real_visual_fixture(root, row)
+            doc = {"year": 115, "reviewer": "unit test", "reviewedAt": "2026-10-23",
+                   "items": [row], "sharedMaterials": []}
+            raw = json.dumps(doc)
+            item = {"sha256": row["reviewedWebpSha256"], "output": row["reviewedWebpPath"],
+                    "source": row["sourcePagePath"], "sourceSha256": row["sourcePageSha256"],
+                    "crop": row["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [1220, 330], "visualReviewEvidence": {
+                        "reference": rel, "reviewedSha256": row["reviewedWebpSha256"]}}
+            def check(payload, expected):
+                path.write_text(payload)
+                item["visualReviewEvidence"]["referenceSha256"] = hashlib.sha256(
+                    path.read_bytes()).hexdigest()
+                self.assertEqual(v.visual_certificate(root, item, qid), expected)
+            check(raw, True)
+            for key, good_value, bad_value in (
+                    ("items", [row], [{**row, "result": "FAIL"}]),
+                    ("sharedMaterials", [], []),
+                    ("year", 115, 114),
+                    ("questionId", qid, "115-00-C-07"),
+                    ("result", "PASS", "FAIL"),
+                    ("criteria", row["criteria"], {"complete_stem": False}),
+                    ("complete_stem", True, False)):
+                original = json.dumps(key) + ": " + json.dumps(good_value)
+                other = json.dumps(key) + ": " + json.dumps(bad_value)
+                self.assertIn(original, raw)
+                for pair in (other + ", " + original, original + ", " + other):
+                    with self.subTest(key=key, pair_order=pair[:70]):
+                        check(raw.replace(original, pair, 1), False)
+            check(raw[:-1] + ', "extra": {"x": 1, "x": 1}}', False)
+            check(raw.replace('"result": "PASS"',
+                              '"result": "FAIL", "res\\u0075lt": "PASS"', 1), False)
+            # Preserve the original mixed-schema and wrong-key collision negatives.
+            check(json.dumps({**doc, "records": [{"questionId": qid, "result": "FAIL"}]}), False)
+            check(json.dumps({**doc, "sharedMaterials": [{**row, "result": "FAIL"}]}), False)
+            check(json.dumps({**doc, "items": [{**row, "sharedMaterialId": qid}]}), False)
+            check(json.dumps({**doc, "items": [{**row, "result": "FAIL"}]}), False)
+            check(raw, True)
+
+    def _real_visual_fixture(self, root, row):
+        from PIL import Image
+        source = root / row["sourcePagePath"]
+        output = root / row["reviewedWebpPath"]
+        source.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        page = Image.new("RGB", (1400, 1981), "white")
+        page.save(source, format="WEBP", lossless=True)
+        page.crop(row["cropPixels"]).save(output, format="WEBP", lossless=True)
+        row["sourcePageSha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+        row["reviewedWebpSha256"] = hashlib.sha256(output.read_bytes()).hexdigest()
+
+    def test_20261023_question_and_shared_batch_certificate_is_image_only(self):
+        import json
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
-            path=root/"sudu/data/processed/114/visual-review.json"
-            path.parent.mkdir(parents=True)
-            record={"questionId":"114-00-C-02","webpSha256":"f"*64,
-                    "webpPath":"sudu/data/processed/114/webp-v1/00-C/114-00-C-02.webp",
-                    "result":"PASS"}
-            path.write_text(json.dumps({"records":[record]}))
-            item={"sha256":"f"*64,"output":record["webpPath"],
-                  "visualReviewEvidence":{"reference":str(path.relative_to(root)),
-                                          "reviewedSha256":"f"*64}}
-            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
-            record["result"]="PENDING"
-            path.write_text(json.dumps({"records":[record]}))
-            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
-            record["result"]="PASS"
-            path.write_text(json.dumps({"records":[record]}))
-            item["visualReviewEvidence"]["referenceSha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
-            self.assertTrue(v.visual_certificate(root,item,record["questionId"]))
-            item["visualReviewEvidence"]["referenceSha256"]="0"*64
-            self.assertFalse(v.visual_certificate(root,item,record["questionId"]))
+            rel="sudu/data/processed/115/QA_115_VISUAL.json"
+            p=root/rel
+            p.parent.mkdir(parents=True)
+            qid="115-00-C-06"
+            shared_id="115-00-C-SHARED-11-15"
+            def record(identity, shared=False):
+                return {
+                    ("sharedMaterialId" if shared else "questionId"):identity,
+                    "result":"PASS","reviewedWebpSha256":"a"*64,
+                    "reviewedWebpPath":f"sudu/data/processed/115/webp-v2/{'shared' if shared else '00-C'}/{identity}.webp",
+                    "sourcePagePath":"sudu/data/original/115/00-C/page.webp",
+                    "sourcePageSha256":"b"*64,"cropPixels":[90,150,1310,480],
+                    "reviewedAt":"2026-10-23","reviewer":"ChatGPT assistant",
+                    "criteria": (
+                        {"shared_passage_both_sections_complete":True,
+                         "no_adjacent_question":True}
+                        if shared else
+                        {"complete_stem":True,"no_neighboring_question":True})
+                }
+            q=record(qid)
+            shared=record(shared_id,True)
+            self._real_visual_fixture(root, q)
+            self._real_visual_fixture(root, shared)
+            p.write_text(json.dumps({"year":115,"items":[q],"sharedMaterials":[shared]}))
+            def item(row):
+                return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
+                        "source":row["sourcePagePath"],"sourceSha256":row["sourcePageSha256"],
+                        "crop":row["cropPixels"],"sourceSize":[1400,1981],
+                        "outputSize":[row["cropPixels"][2]-row["cropPixels"][0],
+                                      row["cropPixels"][3]-row["cropPixels"][1]],
+                        "visualReviewEvidence":{
+                            "reference":rel,"reviewedSha256":row["reviewedWebpSha256"]}}
+            self.assertTrue(v.visual_certificate(root,item(q),qid))
+            self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
+            sha_bound = item(q)
+            sha_bound["visualReviewEvidence"]["referenceSha256"] = hashlib.sha256(p.read_bytes()).hexdigest()
+            self.assertTrue(v.visual_certificate(root,sha_bound,qid))
+            self.assertFalse(v.visual_certificate(root,item(q),"115-00-C-07"))
+            wrong=item(q);wrong["sha256"]="f"*64
+            self.assertFalse(v.visual_certificate(root,wrong,qid))
+            wrong=item(q);wrong["crop"]=[91,150,1310,480]
+            self.assertFalse(v.visual_certificate(root,wrong,qid))
+            q["criteria"]["no_neighboring_question"]=False
+            p.write_text(json.dumps({"year":115,"items":[q],"sharedMaterials":[shared]}))
+            self.assertFalse(v.visual_certificate(root,item(q),qid))
+            self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
+            p.write_text("null")
+            self.assertFalse(v.visual_certificate(root,item(q),qid))
+
+    def test_20261023_batch_certificate_rejects_malformed_or_conflicting_rows(self):
+        import copy, json
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            rel="sudu/data/processed/115/QA_115_VISUAL.json"
+            p=root/rel
+            p.parent.mkdir(parents=True)
+            qid="115-00-C-06"
+            shared_id="115-00-C-SHARED-11-15"
+            def record(identity, shared=False):
+                return {
+                    ("sharedMaterialId" if shared else "questionId"):identity,
+                    "result":"PASS","reviewedWebpSha256":"a"*64,
+                    "reviewedWebpPath":f"sudu/data/processed/115/webp-v2/{'shared' if shared else '00-C'}/{identity}.webp",
+                    "sourcePagePath":"sudu/data/original/115/00-C/page.webp",
+                    "sourcePageSha256":"b"*64,"cropPixels":[90,150,1310,480],
+                    "reviewedAt":"2026-10-23","reviewer":"ChatGPT assistant",
+                    "criteria": (
+                        {"shared_passage_both_sections_complete":True,
+                         "no_adjacent_question":True,"legible":True}
+                        if shared else
+                        {"complete_stem":True,"no_other_question":True,
+                         "readable":True})
+                }
+            def item(row):
+                return {"sha256":row["reviewedWebpSha256"],"output":row["reviewedWebpPath"],
+                        "source":row["sourcePagePath"],"sourceSha256":row["sourcePageSha256"],
+                        "crop":row["cropPixels"],"sourceSize":[1400,1981],
+                        "outputSize":[row["cropPixels"][2]-row["cropPixels"][0],
+                                      row["cropPixels"][3]-row["cropPixels"][1]],
+                        "visualReviewEvidence":{
+                            "reference":rel,"reviewedSha256":row["reviewedWebpSha256"]}}
+            def write(items, shared_materials):
+                p.write_text(json.dumps({"year":115,"items":items,
+                                         "sharedMaterials":shared_materials}))
+            q=record(qid)
+            shared=record(shared_id,True)
+            self._real_visual_fixture(root, q)
+            self._real_visual_fixture(root, shared)
+            write([q],[shared])
+            self.assertTrue(v.visual_certificate(root,item(q),qid))
+            self.assertTrue(v.visual_certificate(root,item(shared),shared_id))
+
+            # Missing provenance on both sides must not pass as None == None,
+            # and malformed SHA/crop values must be rejected before comparison.
+            for row_field,item_field in (("sourcePagePath","source"),
+                                         ("sourcePageSha256","sourceSha256"),
+                                         ("cropPixels","crop")):
+                with self.subTest(missing=row_field):
+                    bad=copy.deepcopy(q); bad.pop(row_field)
+                    bad_item=item(q); bad_item.pop(item_field)
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,bad_item,qid))
+            for row_field,item_field,value in (
+                    ("sourcePageSha256","sourceSha256","not-a-sha"),
+                    ("cropPixels","crop",[90,150,90,480]),
+                    ("cropPixels","crop",["90",150,1310,480])):
+                with self.subTest(malformed=(row_field,value)):
+                    bad=copy.deepcopy(q); bad[row_field]=value
+                    bad_item=item(q); bad_item[item_field]=value
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,bad_item,qid))
+
+            # Required criteria are checked by name, not just truthiness.
+            for criteria in ({"typo":True},
+                             {"complete_stem":True},
+                             {"no_other_question":True},
+                             {"complete_stem":True,"no_neighboring_question":True,
+                              "extra_check":False}):
+                with self.subTest(criteria=criteria):
+                    bad=copy.deepcopy(q); bad["criteria"]=criteria
+                    write([bad],[shared])
+                    self.assertFalse(v.visual_certificate(root,item(q),qid))
+
+            # A question cannot be certified by sharedMaterials, and a shared
+            # material cannot be certified by items.
+            cross_q=record(qid,True)
+            write([],[cross_q])
+            self.assertFalse(v.visual_certificate(root,item(q),qid))
+            cross_shared=record(shared_id,False)
+            write([cross_shared],[])
+            self.assertFalse(v.visual_certificate(root,item(shared),shared_id))
+
+            # Duplicate rows for one identity fail closed, whether the extra
+            # row conflicts with the PASS or repeats it.
+            failed=copy.deepcopy(q); failed["result"]="FAIL"
+            for rows in ([q,failed],[failed,q],[q,copy.deepcopy(q)]):
+                with self.subTest(duplicate_results=[r["result"] for r in rows]):
+                    write(rows,[shared])
+                    self.assertFalse(v.visual_certificate(root,item(q),qid))
+
+    def test_image_geometry_decodes_a_valid_boundary_crop(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ident = "115-00-C-06"
+            row = {"sourcePagePath": "sudu/data/original/115/00-C/page.webp",
+                   "reviewedWebpPath": f"sudu/data/processed/115/webp-v2/00-C/{ident}.webp",
+                   "cropPixels": [1380, 1960, 1400, 1981]}
+            self._real_visual_fixture(root, row)
+            item = {"source": row["sourcePagePath"], "sourceSha256": row["sourcePageSha256"],
+                    "output": row["reviewedWebpPath"], "sha256": row["reviewedWebpSha256"],
+                    "crop": row["cropPixels"], "sourceSize": [1400, 1981],
+                    "outputSize": [20, 21]}
+            self.assertTrue(v._visual_geometry(root, item, ident, {}))
+            # Missing historical dimensions are decoded rather than guessed.
+            item.pop("sourceSize")
+            item.pop("outputSize")
+            self.assertTrue(v._visual_geometry(root, item, ident, {}))
+            for crop in (None, [], [0, 0, 0, 1], [1, 1, 2.0, 2], [False, 0, 5, 5]):
+                with self.subTest(invalid_coordinate_type=type(crop)):
+                    self.assertFalse(v._visual_crop(crop))
 
     def test_importer_sha_revokes_stale_schema_snapshots(self):
         import hashlib
@@ -435,6 +758,186 @@ class YearRoutedOfficialNoticeSafetyTests(unittest.TestCase):
                 self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
                 (p/filename).unlink()
                 self.assertFalse(v.official_notice_scope_certified(root, year, q, proof))
+
+
+# Explicit PR14 R4 regressions: unit-only pins and generated WebPs.
+class PR14ExplicitNegativeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="pr14-explicit-unit-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.qid = "115-00-C-06"
+        self.sid = "115-00-C-SHARED-11-15"
+        self.rel = "sudu/data/processed/115/SYNTHETIC_UNIT_ONLY.json"
+        self.evidence = self.root / self.rel
+        self.q, self.item = self.fixture(self.qid)
+        self.s, self.shared = self.fixture(self.sid)
+        self.doc = {"year": 115, "items": [self.q], "sharedMaterials": [self.s],
+                    "reviewer": "SYNTHETIC_UNIT_ONLY", "reviewedAt": "2026-10-23"}
+        self.check(json.dumps(self.doc), self.item, self.qid, True)
+        self.check(json.dumps(self.doc), self.shared, self.sid, True)
+
+    @staticmethod
+    def sha(raw):
+        return hashlib.sha256(raw).hexdigest()
+
+    def webp(self, rel, size, color):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", tuple(size), color).save(path, format="WEBP", lossless=True)
+        return self.sha(path.read_bytes())
+
+    def fixture(self, identity, version="v2", color="white"):
+        year, paper = identity[:3], identity[4:8]
+        # paper codes are four characters (e.g. 00-C).
+        shared = "-SHARED-" in identity
+        source = f"sudu/data/original/{year}/{paper}/page.webp"
+        output = f"sudu/data/processed/{year}/webp-{version}/{'shared' if shared else paper}/{identity}.webp"
+        source_sha = self.webp(source, (40, 30), "white")
+        output_sha = self.webp(output, (20, 15), color)
+        row = {
+            "sharedMaterialId" if shared else "questionId": identity,
+            "result": "PASS", "reviewedWebpPath": output,
+            "reviewedWebpSha256": output_sha, "sourcePagePath": source,
+            "sourcePageSha256": source_sha, "cropPixels": [5, 5, 25, 20],
+            "sourcePageSize": [40, 30], "reviewedWebpSize": [20, 15],
+            "criteria": {"shared_passage_both_sections_complete" if shared else "complete_stem": True,
+                         "no_adjacent_question": True},
+        }
+        item = {"source": source, "sourceSha256": source_sha, "output": output,
+                "sha256": output_sha, "crop": [5, 5, 25, 20],
+                "sourceSize": [40, 30], "outputSize": [20, 15],
+                "visualReviewEvidence": {"reference": self.rel, "reviewedSha256": output_sha}}
+        return row, item
+
+    def check(self, payload, item, identity, expected, pin=None):
+        self.evidence.parent.mkdir(parents=True, exist_ok=True)
+        raw = payload.encode("utf-8")
+        self.evidence.write_bytes(raw)
+        item = copy.deepcopy(item)
+        digest = self.sha(raw)
+        item["visualReviewEvidence"]["referenceSha256"] = digest
+        if pin is None:
+            self.assertIs(v.visual_certificate(self.root, item, identity), expected)
+        else:
+            with patch.dict(pin, {self.rel: digest}):
+                self.assertIs(v.visual_certificate(self.root, item, identity), expected)
+
+    def duplicate(self, raw, key, good, other, escaped=None):
+        original = json.dumps(key) + ": " + json.dumps(good)
+        additional = (escaped or json.dumps(key)) + ": " + json.dumps(other)
+        self.assertIn(original, raw)
+        return [raw.replace(original, pair, 1) for pair in
+                (original + ", " + additional, additional + ", " + original)]
+
+    def test_duplicate_records_collection_even_with_correct_legacy_pin(self):
+        row = {"questionId": self.qid, "result": "PASS",
+               "webpPath": self.item["output"], "webpSha256": self.item["sha256"],
+               "sourcePagePath": self.item["source"], "sourceSha256": self.item["sourceSha256"],
+               "cropPixels": self.item["crop"]}
+        raw = json.dumps({"year": 115, "records": [row]})
+        pin = v._HISTORICAL_LEGACY_RECORDS
+        self.check(raw, self.item, self.qid, True, pin)
+        for other in ([row], [{**row, "result": "FAIL"}]):
+            for attack in self.duplicate(raw, "records", [row], other):
+                with self.subTest(attack=attack):
+                    self.check(attack, self.item, self.qid, False, pin)
+        self.check(raw, self.item, self.qid, True, pin)
+
+    def test_duplicate_shared_material_id_conflict_same_value_and_unicode_escape(self):
+        raw = json.dumps(self.doc)
+        for other in (self.sid, "115-00-C-SHARED-21-24"):
+            for escaped in (None, '"sharedMaterial\\u0049d"'):
+                for attack in self.duplicate(raw, "sharedMaterialId", self.sid, other, escaped):
+                    with self.subTest(other=other, escaped=escaped, attack=attack):
+                        self.check(attack, self.shared, self.sid, False)
+        for extra in (self.s, {**self.s, "result": "FAIL"}):
+            for rows in ([self.s, extra], [extra, self.s]):
+                self.check(json.dumps({**self.doc, "sharedMaterials": rows}),
+                           self.shared, self.sid, False)
+        self.check(raw, self.shared, self.sid, True)
+
+    def test_pinned_historical_json_duplicate_key_with_matching_reference_sha(self):
+        row = {"questionId": self.qid, "result": "PASS_ASSISTANT_VISUAL_QA",
+               "asset": self.item["output"], "assetSha256": self.item["sha256"],
+               "crop": self.item["crop"], "source": self.item["source"],
+               "sourceSha256": self.item["sourceSha256"]}
+        raw = json.dumps({"questions": [row]})
+        pin = v._HISTORICAL_VISUAL_REPORTS
+        self.check(raw, self.item, self.qid, True, pin)
+        for other in ("PASS_ASSISTANT_VISUAL_QA", "FAIL"):
+            for escaped in (None, '"res\\u0075lt"'):
+                for attack in self.duplicate(raw, "result", row["result"], other, escaped):
+                    with self.subTest(other=other, escaped=escaped, attack=attack):
+                        self.check(attack, self.item, self.qid, False, pin)
+        self.check(raw, self.item, self.qid, True, pin)
+
+    def _assert_webp_byte_mutation_rejected(self, key, size, sha_key):
+        raw = json.dumps(self.doc)
+        self.check(raw, self.item, self.qid, True)
+        path = self.root / self.item[key]
+        before = path.read_bytes()
+        try:
+            actual = self.webp(self.item[key], size, "black")
+            self.assertNotEqual(actual, self.item[sha_key])
+            with Image.open(path) as image:
+                self.assertEqual(image.format, "WEBP")
+                self.assertEqual(image.size, size)
+                image.load()
+            self.check(raw, self.item, self.qid, False)
+        finally:
+            path.write_bytes(before)
+        self.check(raw, self.item, self.qid, True)
+
+    def test_source_actual_webp_byte_sha_mismatch(self):
+        self._assert_webp_byte_mutation_rejected("source", (40, 30), "sourceSha256")
+
+    def test_output_actual_webp_byte_sha_mismatch(self):
+        self._assert_webp_byte_mutation_rejected("output", (20, 15), "sha256")
+
+    def test_mutually_matching_crop_out_of_page_and_decoded_size_mismatch(self):
+        raw = json.dumps(self.doc)
+        for crop, declared in (([25, 20, 45, 35], [20, 15]),
+                               ([5, 5, 26, 20], [21, 15])):
+            with self.subTest(crop=crop):
+                row, item = copy.deepcopy(self.q), copy.deepcopy(self.item)
+                row.update(cropPixels=crop, reviewedWebpSize=declared)
+                item.update(crop=crop, outputSize=declared)
+                self.check(json.dumps({**self.doc, "items": [row]}), item, self.qid, False)
+        # Declared source dimensions match each other, but not decoded WebP.
+        row, item = copy.deepcopy(self.q), copy.deepcopy(self.item)
+        row["sourcePageSize"] = item["sourceSize"] = [41, 30]
+        self.check(json.dumps({**self.doc, "items": [row]}), item, self.qid, False)
+        self.check(raw, self.item, self.qid, True)
+
+    def test_full_function_cross_year_and_cross_question_replay(self):
+        old = json.dumps(self.doc)
+        for identity in ("114-00-C-06", "115-00-C-07"):
+            with self.subTest(identity=identity):
+                row, item = self.fixture(identity)
+                self.assertEqual(item["sha256"], self.item["sha256"])
+                fresh = {"year": int(identity[:3]), "items": [row], "sharedMaterials": [],
+                         "reviewer": self.doc["reviewer"], "reviewedAt": self.doc["reviewedAt"]}
+                self.check(json.dumps(fresh), item, identity, True)
+                self.check(old, item, identity, False)
+                # Re-label only the row identity/year, leaving old paths.
+                forged = {**self.doc, "year": int(identity[:3]),
+                          "items": [{**self.q, "questionId": identity}], "sharedMaterials": []}
+                self.check(json.dumps(forged), item, identity, False)
+        self.check(old, self.item, self.qid, True)
+
+    def test_full_function_cross_version_replay_with_same_and_different_bytes(self):
+        old = json.dumps(self.doc)
+        for version, color in (("v3", "white"), ("v4", "black")):
+            with self.subTest(version=version):
+                row, item = self.fixture(self.qid, version=version, color=color)
+                if color == "white":
+                    self.assertEqual(item["sha256"], self.item["sha256"])
+                else:
+                    self.assertNotEqual(item["sha256"], self.item["sha256"])
+                self.check(json.dumps({**self.doc, "items": [row]}), item, self.qid, True)
+                self.check(old, item, self.qid, False)
+        self.check(old, self.item, self.qid, True)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+from io import BytesIO
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -408,43 +409,322 @@ def certificates_complete(source: Path, q: dict, item: dict, shared: dict) -> bo
                for evidence, field, hash_field in checks)
 
 
-def visual_certificate(source: Path, item: dict, identity: str) -> bool:
-    """Confirm the reviewed image SHA against an existing, versioned QA record.
+# Keep the three already-admitted non-batch formats separate from the JSON
+# batch validator. A manifest-supplied file hash is not an authorization.
+_HISTORICAL_VISUAL_REPORTS = {
+    "sudu/DEMO_VISUAL_QA.md":
+        "50506b98dba9b3da2d58dd485fe2fe64aaf8e4f16b89efbe91313702b7a66124",
+    "sudu/data/processed/115/VISUAL_QA_2026-10-22.json":
+        "ca6507c62081bc1bbfa30cdd24172484a1c9b25b517ab04f7ae0f4caa74fa142",
+    "sudu/data/processed/115/VISUAL_QA_2026-10-22_B2.json":
+        "9a28eefef299d2b50f81c623cd4316b51f0091c0ecb705055c8bf12ba1815aa5",
+}
+# Exact legacy reports from frozen QA cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab.
+# Pin the actual file bytes even when an old manifest has no reference hash.
+_HISTORICAL_LEGACY_RECORDS = {
+    "sudu/data/processed/114/VISUAL_QA_BATCH_01_2026-10-22.json":
+        "138fd565d64d4915b0a18bdc4e94d4d96ff75bf34d439f148492f7d050a3e5cd",
+    "sudu/data/processed/115/VISUAL_QA_BATCH_03_2026-10-22.json":
+        "6ea18c9ce3517c20305f79dfa8dc41b25bc213ce9e7b6070cf1bb80fd69999df",
+}
 
-    Modern QA records contain referenceSha256. Older 114 image-only JSON
-    evidence instead must contain the same question ID, image SHA and PASS.
-    This is image QA only: it never verifies OCR, official answers or teaching.
-    """
-    evidence = item.get("visualReviewEvidence") or {}
-    rel = evidence.get("reference")
-    if evidence.get("reviewedSha256") != item.get("sha256"):
+
+def _visual_unique_object(pairs):
+    """Reject duplicate JSON keys at every object depth before schema dispatch."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate visual certificate JSON key: " + key)
+        obj[key] = value
+    return obj
+
+
+def _visual_json(payload: bytes):
+    return json.loads(payload, object_pairs_hook=_visual_unique_object)
+
+
+_SHARED_VISUAL_ID = re.compile(r"(114|115)-(00-C|00-E|00-MB|09-1|09-2)-SHARED-[0-9]+(?:-[0-9]+)*")
+
+
+def _visual_sha(value) -> bool:
+    return isinstance(value, str) and bool(SHA.fullmatch(value))
+
+
+def _visual_crop(value) -> bool:
+    return (isinstance(value, list) and len(value) == 4
+            and all(type(v) is int for v in value)
+            and 0 <= value[0] < value[2] and 0 <= value[1] < value[3])
+
+
+def _visual_geometry(source: Path, item: dict, identity: str, row: dict,
+                     historical_output: list[int] | None = None) -> bool:
+    """Authenticate both files before checking the crop and decoded dimensions."""
+    match = QID.fullmatch(identity) or _SHARED_VISUAL_ID.fullmatch(identity)
+    if match is None:
         return False
-    if not isinstance(rel, str) or not rel:
+    year, paper = match.group(1, 2)
+    rel = item.get("source")
+    if not isinstance(rel, str) or len(Path(rel).parts) != 6:
+        return False
+    if Path(rel).parts[:5] != ("sudu", "data", "original", year, paper):
+        return False
+    kind = "shared" if "-SHARED-" in identity else "single"
+    if not asset_rel_ok(item.get("output"), int(year), identity, kind):
+        return False
+
+    def size_of(name, sha):
+        if not _visual_sha(sha) or not isinstance(name, str):
+            return None
+        path = source / name
+        if (not path.resolve().is_relative_to(source.resolve()) or path.is_symlink()
+                or any(x.is_symlink() for x in path.parents if x != source.parent)):
+            return None
+        from PIL import Image
+        data = path.read_bytes()
+        if digest(data) != sha:
+            return None
+        with Image.open(BytesIO(data)) as im:
+            if im.format != "WEBP":
+                return None
+            im.load()
+            return list(im.size)
+
+    try:
+        page = size_of(rel, item.get("sourceSha256"))
+        output = size_of(item.get("output"), item.get("sha256"))
+    except (OSError, ValueError, ImportError, RuntimeError):
+        return False
+    crop = item.get("crop")
+    if page is None or output is None or not _visual_crop(crop):
+        return False
+    left, top, right, bottom = crop
+    target_size = historical_output if historical_output is not None else [right-left, bottom-top]
+    if right > page[0] or bottom > page[1] or output != target_size:
+        return False
+    for record, key, measured in ((item, "sourceSize", page), (item, "outputSize", output),
+                                  (row, "sourcePageSize", page), (row, "reviewedWebpSize", output)):
+        if key in record:
+            declared = record[key]
+            if (not isinstance(declared, list) or any(type(v) is not int for v in declared)
+                    or declared != measured):
+                return False
+    return True
+
+
+
+# The pinned DEMO report describes these carried-over WebPs in prose, not
+# table rows. The source crop and resized output are distinct in that archive.
+_HISTORICAL_ACCOUNTING = {
+    "115-09-2-02": ("f3b847cf2d16a4e217ecbdf6d6af3b0daeb48a817804e415c1e24d84815670bf", [90, 399, 1310, 750], 310),
+    "115-09-2-03": ("16e5634a17680ca04fc76d82f72ef1e76c423aa5e5ed80062c0cec63b7c05163", [90, 751, 1310, 954], 170),
+    "115-09-2-04": ("3b1493b56ac9296369fdbdf8771bf20dcfb86b90b74810324ad6ec22aba9123d", [90, 956, 1310, 1161], 168),
+    "115-09-2-05": ("85e6398a3252c22a11455b5b7647d035ef6cd0bffe1887a4cf1010c58ec4e6aa", [90, 1161, 1310, 1440], 247),
+    "115-09-2-06": ("260ff739935f3ac116b51e4b81f3c0397c4dfcb142e50a60002a4861fca2c900", [90, 1439, 1310, 1681], 222),
+}
+
+
+def _historical_visual_report(source: Path, rel: str, payload: bytes, item: dict,
+                              identity: str) -> bool:
+    """Validate the row in an exact, previously admitted non-batch report."""
+    resized = _HISTORICAL_ACCOUNTING.get(identity)
+    historical_output = None
+    if resized:
+        sha, crop, height = resized
+        if not (item["sha256"] == sha and item.get("crop") == crop
+                and item.get("source") ==
+                "sudu/data/original/115/09-2/p002-fc88e0109e-v2-w1400-q66.webp"
+                and item.get("sourceSha256") ==
+                "b5837f1e08aef7dae1e935c4d7f80f9fbbe2cc5607236ad94652f04874604d3f"):
+            return False
+        historical_output = [1167, height]
+    if rel.endswith(".md"):
+        if historical_output is not None:
+            return _visual_geometry(source, item, identity, {}, historical_output)
+        q = QID.fullmatch(identity)
+        if q is None or q.group(1) != "115":
+            return False
+        number = int(q.group(3))
+        subject = subject_for(115, q.group(2), number)
+        crop = item.get("crop")
+        if not _visual_crop(crop):
+            return False
+        fields = [subject, str(number), ",".join(map(str, crop)),
+                  f"{crop[2]-crop[0]}×{crop[3]-crop[1]}", "PASS", "`" + item["sha256"] + "`"]
+        matches = [line for line in payload.decode("utf-8").splitlines()
+                   if line.startswith("|") and [x.strip() for x in line.split("|")[1:-1]] == fields]
+        return len(matches) == 1 and _visual_geometry(source, item, identity, {})
+
+    try:
+        report = _visual_json(payload)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(report, dict):
+        return False
+    rows = []
+    shared = "-SHARED-" in identity
+    field = "sharedMaterialId" if shared else "questionId"
+    # The pinned October report explicitly records later visual rechecks in a
+    # separate section. Read the recheck first for the same exact image version;
+    # do not apply that precedence to any new or unpinned certificate.
+    keys = ("sharedMaterials",) if shared else ("repairRechecks", "questions")
+    for key in keys:
+        for row in report.get(key, []):
+            if (row.get(field) == identity
+                    and row.get("assetSha256", row.get("sha256")) == item["sha256"]):
+                rows.append(row)
+        if rows:
+            break
+    if len(rows) != 1:
+        return False
+    row = rows[0]
+    return bool(row.get("result") == "PASS_ASSISTANT_VISUAL_QA"
+                and row.get("asset", row.get("output")) == item.get("output")
+                and row.get("crop") == item.get("crop")
+                and row.get("source") == item.get("source")
+                and ("sourceSha256" not in row or row["sourceSha256"] == item.get("sourceSha256"))
+                and _visual_geometry(source, item, identity, {}, historical_output))
+
+
+def visual_certificate(source: Path, item: dict, identity: str) -> bool:
+    """Validate image-only QA; never infer approval from SHA equality alone."""
+    question = QID.fullmatch(identity) if isinstance(identity, str) else None
+    shared = _SHARED_VISUAL_ID.fullmatch(identity) if isinstance(identity, str) else None
+    if not shared and (not question or int(question.group(3)) < 1):
+        return False
+    evidence = item.get("visualReviewEvidence")
+    if not isinstance(evidence, dict):
+        return False
+    rel = evidence.get("reference")
+    if (not _visual_sha(item.get("sha256"))
+            or evidence.get("reviewedSha256") != item.get("sha256")
+            or not isinstance(rel, str) or not rel):
         return False
     p = Path(rel)
     if p.is_absolute() or ".." in p.parts or p.suffix not in {".json", ".md"}:
         return False
     record = source / p
-    if not record.resolve().is_relative_to(source.resolve()) or record.is_symlink() or not record.is_file():
+    try:
+        if (not record.resolve().is_relative_to(source.resolve()) or record.is_symlink()
+                or not record.is_file()):
+            return False
+        payload = record.read_bytes()
+    except (OSError, ValueError, RuntimeError):
         return False
-    payload = record.read_bytes()
     expected = evidence.get("referenceSha256")
-    if expected is not None:
-        return bool(SHA.fullmatch(str(expected)) and digest(payload) == expected)
+    if expected is not None and (not _visual_sha(expected) or digest(payload) != expected):
+        return False
+
+    # Historical, separately reviewed reports remain usable only at the pinned
+    # paths and exact hashes. They cannot serve as authority for new batches.
+    if expected is not None and _HISTORICAL_VISUAL_REPORTS.get(rel) == expected:
+        return _historical_visual_report(source, rel, payload, item, identity)
+
     if p.suffix != ".json":
         return False
     try:
-        parsed = json.loads(payload)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        parsed = _visual_json(payload)
+    except (ValueError, RecursionError):
         return False
-    # Older source does not have a file SHA claim. Validate the immutable Git
-    # source copy by matching a genuine per-question visual-QA record.
-    for row in parsed.get("records", []):
-        if (row.get("questionId") == identity and row.get("result") == "PASS"
-                and row.get("webpSha256") == item.get("sha256")
-                and row.get("webpPath") == item.get("output")):
-            return True
-    return False
+    if not isinstance(parsed, dict):
+        return False
+    if "records" in parsed:
+        # Caller-supplied hashes authenticate bytes, not historical authority.
+        # Only exact admitted reports can use the legacy records schema.
+        if _HISTORICAL_LEGACY_RECORDS.get(rel) != digest(payload):
+            return False
+        if any(key in parsed for key in ("items", "sharedMaterials", "questions")):
+            return False
+        rows = parsed["records"]
+        if (shared or not question or not isinstance(rows, list)
+                or type(parsed.get("year")) is not int
+                or parsed["year"] != int(question.group(1))):
+            return False
+        matches = [row for row in rows if isinstance(row, dict) and
+                   identity in (row.get("questionId"), row.get("sharedMaterialId"))]
+        if len(matches) != 1:
+            return False
+        row = matches[0]
+        return bool(
+            "sharedMaterialId" not in row and row.get("questionId") == identity
+            and row.get("result") == "PASS" and _visual_sha(row.get("webpSha256"))
+            and row.get("webpSha256") == item["sha256"] and good(row.get("webpPath"))
+            and row.get("webpPath") == item.get("output")
+            and good(row.get("sourcePagePath"))
+            and row.get("sourcePagePath") == item.get("source")
+            and _visual_sha(row.get("sourceSha256"))
+            and row.get("sourceSha256") == item.get("sourceSha256")
+            and _visual_crop(row.get("cropPixels"))
+            and row.get("cropPixels") == item.get("crop")
+            and _visual_geometry(source, item, identity, {}))
+
+    # Recognize only the batch schema, not unrelated historical report formats.
+    if "questions" in parsed:
+        return False
+    year = parsed.get("year")
+    if type(year) is not int or year not in YEARS or not identity.startswith(f"{year}-"):
+        return False
+
+    is_shared = shared is not None
+    expected_collection = "sharedMaterials" if is_shared else "items"
+    matches = []
+    for collection, identity_field, other_field, pattern in (
+            ("items", "questionId", "sharedMaterialId", QID),
+            ("sharedMaterials", "sharedMaterialId", "questionId", _SHARED_VISUAL_ID)):
+        rows = parsed.get(collection, [])
+        if not isinstance(rows, list):
+            return False
+        for row in rows:
+            if not isinstance(row, dict) or other_field in row:
+                return False
+            name = row.get(identity_field)
+            if not isinstance(name, str) or not pattern.fullmatch(name):
+                return False
+            if name == identity:
+                matches.append((collection, row))
+    if len(matches) != 1 or matches[0][0] != expected_collection:
+        return False
+    row = matches[0][1]
+
+    # Require every provenance field to be present and well-typed before
+    # comparing it, so missing fields cannot pass as None == None.
+    if not (_visual_sha(item.get("sha256")) and _visual_sha(row.get("reviewedWebpSha256"))
+            and good(item.get("output")) and good(row.get("reviewedWebpPath"))
+            and good(item.get("source")) and good(row.get("sourcePagePath"))
+            and _visual_sha(item.get("sourceSha256"))
+            and _visual_sha(row.get("sourcePageSha256"))
+            and _visual_crop(item.get("crop")) and _visual_crop(row.get("cropPixels"))):
+        return False
+
+    # Check the required visual criteria by name; a nonempty dict of true
+    # values with missing/misspelled keys is not a complete visual review.
+    criteria = row.get("criteria")
+    # Genuine 2026-10-23 batches (verified on qa/114-115-official-visual-review)
+    # name these differently: 114 questions complete_stem+no_neighboring_question,
+    # 115 questions complete_stem+no_other_question, 115 shared material
+    # shared_passage_both_sections_complete+no_adjacent_question. Require one
+    # completeness and one isolation criterion from those observed names.
+    completeness = ({"shared_passage_both_sections_complete"} if is_shared
+                    else {"complete_stem"})
+    isolation = {"no_neighboring_question", "no_other_question",
+                 "no_adjacent_question"}
+    if not (isinstance(criteria, dict)
+            and completeness & criteria.keys()
+            and isolation & criteria.keys()
+            and all(isinstance(k, str) and v is True for k, v in criteria.items())):
+        return False
+
+    return bool(
+        row.get("result") == "PASS"
+        and row["reviewedWebpSha256"] == item["sha256"]
+        and row["reviewedWebpPath"] == item["output"]
+        and row["sourcePagePath"] == item["source"]
+        and row["sourcePageSha256"] == item["sourceSha256"]
+        and row["cropPixels"] == item["crop"]
+        and _visual_geometry(source, item, identity, row)
+        and good(row.get("reviewedAt") or row.get("qaReviewedAt")
+                 or parsed.get("reviewedAt"))
+        and good(row.get("reviewer") or row.get("qaReviewer")
+                 or parsed.get("reviewer")))
 
 
 def certified_visual_assets(source: Path, q: dict, item: dict, shared: dict) -> list[tuple[str, str, str]] | None:

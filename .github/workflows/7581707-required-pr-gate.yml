@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install WebP test dependency
+        run: python -m pip install -q pillow
       - name: Validate existing source and published allowlist without publishing
         run: |
           set -euo pipefail

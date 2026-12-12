@@ -34,7 +34,19 @@ class BridgeTests(unittest.TestCase):
     self.audit={'schemaVersion':1,'year':115,'questionId':self.qid,'status':'G1_G7_REVIEWED_PENDING_G8','independentAiContentEvidence':self.reviews+'SYNTHETIC_E.json','evidence':{}}
     for kind,doc in self.docs.items():
      rel=self.reviews+kind+'.json';self.audit['evidence'][kind]=rel;p.dump(self.source/rel,{'schemaVersion':1,'year':115,'questionId':self.qid,'reviewer':'SYNTHETIC','reviewedAt':'2020-01-01',**doc})
-    p.dump(self.source/(self.reviews+'image.json'),{'SYNTHETIC_VISUAL':True});next(m for m in items if m['questionId']==self.qid)['visualReviewEvidence']['referenceSha256']=b.sha((self.source/(self.reviews+'image.json')).read_bytes())
+    # Use an actual source WebP and semantically valid image-only evidence.
+    page_rel='sudu/data/original/115/00-MB/synthetic-page.webp'
+    b.put(self.source,page_rel,im)
+    visual=next(m for m in items if m['questionId']==self.qid)
+    visual.update(source=page_rel,sourceSha256=self.image_sha,crop=[0,0,40,20],
+                  sourceSize=[40,20],outputSize=[40,20])
+    evidence=self.source/(self.reviews+'image.json')
+    p.dump(evidence,{'year':115,'reviewedAt':'2020-01-01','reviewer':'SYNTHETIC',
+       'items':[{'questionId':self.qid,'result':'PASS','reviewedWebpPath':self.image_rel,
+                 'reviewedWebpSha256':self.image_sha,'sourcePagePath':page_rel,
+                 'sourcePageSha256':self.image_sha,'cropPixels':visual['crop'],
+                 'criteria':{'complete_stem':True,'no_other_question':True}}]})
+    visual['visualReviewEvidence']['referenceSha256']=b.sha(evidence.read_bytes())
     self.q['textQaEvidence']={'reviewer':'SYNTHETIC','reviewedAt':'2020-01-01','evidencePath':self.audit['evidence']['ocr'],'questionRevision':self.revision,'sourceImageSha256':'b'*64}
     self.q['officialFinalQaEvidence']={'reviewer':'SYNTHETIC','reviewedAt':'2020-01-01','evidencePath':self.audit['evidence']['official'],'answerPdfSha256':'c'*64,'finalCorrectionsReviewed':True}
     p.dump(self.source/(pref+'official-confirmation-status.json'),{'schemaVersion':1,'year':115,'source':p.official_source_index(115),'confirmations':{'00-MB':{'officialStatus':'no_objection_submitted','revisionDocumentContent':'not_applicable'}}})

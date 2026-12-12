@@ -23,6 +23,8 @@ on:
       - .github/workflows/sudu-verified-integration-checks.yml
       - scripts/sudu_verified_publish.py
       - tests/test_sudu_verified_publish.py
+      - tests/test_sudu_mb23_table_revision_20261114.py
+      - tests/test_work_g8_actual_webp_negative_20261115.py
       - tests/sudu_real_reviewed_browser.cjs
       - tests/sudu_verified_integration_browser.cjs
       - .github/workflows/sudu-release-checks.yml
@@ -90,6 +92,8 @@ jobs:
           sparse-checkout: |
             sudu/data/processed/114
             sudu/data/processed/115
+            sudu/data/original/114
+            sudu/data/original/115
             sudu/DEMO_VISUAL_QA.md
           sparse-checkout-cone-mode: true
       - uses: actions/setup-python@v5
@@ -146,6 +150,116 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tests/sudu_real_reviewed_browser.cjs
+  frozen_visual_corpus:
+    name: Exact frozen 114/115 visual corpus and defensive regression (NO RELEASE)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab
+          path: _pr14_frozen_qa
+          fetch-depth: 1
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            sudu/data/processed/114
+            sudu/data/processed/115
+            sudu/data/original/114
+            sudu/data/original/115
+            sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: true
+      # TEST C requires this exact historic source, not the newer corpus checkout.
+      - uses: actions/checkout@v4
+        with:
+          ref: 3d7645b9b8c83bd09348115118920501823b3c27
+          path: _pr14_g8_frozen_source
+          fetch-depth: 1
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout: |
+            sudu/data/processed/114
+            sudu/data/processed/115
+            sudu/data/original/114
+            sudu/data/original/115
+            sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify PR14 exact head and current main integration
+        if: github.event.pull_request.number == 14
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PR_HEAD"
+          current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$current_main" = "$PR_BASE"
+          test "$(git merge-base "$PR_BASE" HEAD)" = "$PR_BASE"
+          printf 'exact HEAD=%s; current main and merge base=%s\n' "$PR_HEAD" "$PR_BASE"
+      - name: Validate frozen images and all publisher and G8 security regressions
+        env:
+          SOURCE_SHA: cf9427439d3c5e01b9bc3ffd65f33d9d86fdf5ab
+          SUDU_PR14_FROZEN_SOURCE: ${{ github.workspace }}/_pr14_frozen_qa
+          SUDU_TABLE_SOURCE_QA: ${{ github.workspace }}/_pr14_frozen_qa
+          # Frozen E11 still uses the newer QA corpus in test_sudu*.py.
+          WORK_G8_FROZEN_SOURCE: ${{ github.workspace }}/_pr14_frozen_qa
+          G8_ACTUAL_SOURCE: ${{ github.workspace }}/_pr14_g8_frozen_source
+          G8_ACTUAL_SHA: 3d7645b9b8c83bd09348115118920501823b3c27
+        run: |
+          set -euo pipefail
+          test "$(git -C "$SUDU_PR14_FROZEN_SOURCE" rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C "$SUDU_TABLE_SOURCE_QA" rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C "$G8_ACTUAL_SOURCE" rev-parse HEAD)" = "$G8_ACTUAL_SHA"
+          test -z "$(git -C "$G8_ACTUAL_SOURCE" status --porcelain)"
+          test -n "$WORK_G8_FROZEN_SOURCE"
+          test "$WORK_G8_FROZEN_SOURCE" = "$SUDU_PR14_FROZEN_SOURCE"
+          test "$G8_ACTUAL_SOURCE" != "$SUDU_TABLE_SOURCE_QA"
+          for root in "$SUDU_PR14_FROZEN_SOURCE" "$G8_ACTUAL_SOURCE"; do
+            test -d "$root/sudu/data/original/115"
+            test -s "$root/sudu/data/processed/115/questions.json"
+            test -s "$root/sudu/data/processed/115/webp-manifest.json"
+            test -s "$root/sudu/data/processed/115/review-evidence/115-00-MB-23-table-source-20261103.json"
+          done
+          test -s "$G8_ACTUAL_SOURCE/sudu/data/processed/115/webp-v5/00-MB/115-00-MB-20.webp"
+          test -s "$G8_ACTUAL_SOURCE/sudu/data/processed/115/webp-v2/00-MB/115-00-MB-23.webp"
+          test -s "$WORK_G8_FROZEN_SOURCE/sudu/data/processed/114/review-evidence/114-00-E-11-teaching-publisher-20261113.json"
+          python -m pip install -q pillow requests beautifulsoup4 cryptography
+          # A setUpClass SkipTest can yield exit 0 and Ran 0; require all methods.
+          python -m unittest discover -s tests -p 'test_sudu_mb23_table_revision_20261114.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-mb23.log"
+          grep -Eq '^Ran 6 tests in ' "$RUNNER_TEMP/pr14-mb23.log"
+          grep -qx 'OK' "$RUNNER_TEMP/pr14-mb23.log"
+          WORK_G8_FROZEN_SOURCE="$G8_ACTUAL_SOURCE" python -m unittest discover -s tests -p 'test_work_g8_actual_webp_negative_20261115.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-g8-actual.log"
+          grep -Eq '^Ran 4 tests in ' "$RUNNER_TEMP/pr14-g8-actual.log"
+          grep -qx 'OK' "$RUNNER_TEMP/pr14-g8-actual.log"
+          python -m unittest discover -s tests -p 'test_sudu_verified_publish.py' -k PR14ExplicitNegativeTests -v 2>&1 | tee "$RUNNER_TEMP/pr14-eight-negatives.log"
+          grep -Eq '^Ran 8 tests in ' "$RUNNER_TEMP/pr14-eight-negatives.log"
+          grep -qx 'OK' "$RUNNER_TEMP/pr14-eight-negatives.log"
+          python -m unittest discover -s tests -p 'test_sudu*.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-all-sudu.log"
+          grep -qx 'OK' "$RUNNER_TEMP/pr14-all-sudu.log"
+          python scripts/sudu_verified_publish.py check
+          python scripts/sudu_verified_publish.py stage --source "$SUDU_PR14_FROZEN_SOURCE" --dest "$RUNNER_TEMP/pr14-frozen-stage" --sha "$SOURCE_SHA"
+          python scripts/sudu_verified_publish.py check --dest "$RUNNER_TEMP/pr14-frozen-stage"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts import sudu_independent_review_gate as gate
+          approved = Path(os.environ["RUNNER_TEMP"]) / "pr14-frozen-stage/sudu/data/approved"
+          assert json.loads((approved / "114.json").read_text())["approvedCount"] == 0
+          data = json.loads((approved / "115.json").read_text())
+          assert data["approvedCount"] == 5
+          assert {q["canonicalId"] for q in data["questions"]} == gate.LEGACY_FIVE_IDS
+          print("Frozen historical five preserved; no new student release or deployment")
+          PY
+          git diff --exit-code
+
   full_release_gates:
     name: Run complete same-SHA Pages release gate (no deployment)
     uses: ./.github/workflows/sudu-release-checks.yml
