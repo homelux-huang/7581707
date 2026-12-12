@@ -3,10 +3,10 @@
   "notYetLiveUntilPagesSuccess": true,
   "provenance": {
     "certificationSchemaVersion": "student-reviewed-batch-v1",
-    "commit": "c0946895eade3438ebf231d88e29bd788cebf774",
-    "publisherCodeSha256": "0a0ab3b39c2475f34d3c043728779c84d8633f1da4ed05a1f7a01628de2fe8f2",
+    "commit": "10b07b41287fc9b0adf2080800b15ad11ef2dc61",
+    "publisherCodeSha256": "6e88ae3597165136859f0d453287e95db0246da7d45b8c03b82c29b4bb2df110",
     "ref": "qa/114-115-official-visual-review",
-    "sourceTreeSignature": "3d2fdc20fa1eb4a40a5a760d98ed2a9088a014dc95251092ae7a37ba1219b1b4"
+    "sourceTreeSignature": "de16bb3d295cce94e3116ef93e2b0171bb6e24193d0c62546976cff094b5d552"
   },
   "schemaVersion": 1,
   "years": {
@@ -18,23 +18,23 @@
       "approvedPercent": 0.0,
       "candidate": 205,
       "expected": 205,
-      "imagePreviewCount": 15,
-      "imagePreviewPercent": 7.3,
+      "imagePreviewCount": 0,
+      "imagePreviewPercent": 0.0,
       "imageQaPercent": 16.1,
       "ocrCandidate": 205,
-      "ocrQaPass": 6,
+      "ocrQaPass": 10,
       "officialCandidateMatches": 205,
-      "officialFinalQaPass": 6,
+      "officialFinalQaPass": 10,
       "pending": 205,
       "pendingReasonCounts": {
-        "ai_not_checked": 6,
+        "ai_not_checked": 10,
         "image_pending": 172,
-        "ocr_or_db_pending": 27
+        "ocr_or_db_pending": 23
       },
       "reviewStatus": "not_all_gates_passed",
       "sharedWebpQaPass": 1,
       "sharedWebpTotal": 2,
-      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "sourceSha": "10b07b41287fc9b0adf2080800b15ad11ef2dc61",
       "subjects": {
         "商業概論": {
           "candidate": 25,
@@ -49,7 +49,7 @@
           "candidate": 38,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 9,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 18
@@ -93,9 +93,9 @@
         "英文": {
           "candidate": 42,
           "expected": 0,
-          "finalAnswerQaPass": 6,
-          "imagePreviewReady": 6,
-          "ocrQaPass": 6,
+          "finalAnswerQaPass": 10,
+          "imagePreviewReady": 0,
+          "ocrQaPass": 10,
           "studentReady": 0,
           "webpQaPass": 15
         }
@@ -112,8 +112,8 @@
       "approvedPercent": 2.4,
       "candidate": 205,
       "expected": 205,
-      "imagePreviewCount": 119,
-      "imagePreviewPercent": 58.0,
+      "imagePreviewCount": 0,
+      "imagePreviewPercent": 0.0,
       "imageQaPercent": 68.8,
       "ocrCandidate": 205,
       "ocrQaPass": 11,
@@ -128,13 +128,13 @@
       "reviewStatus": "not_all_gates_passed",
       "sharedWebpQaPass": 5,
       "sharedWebpTotal": 20,
-      "sourceSha": "c0946895eade3438ebf231d88e29bd788cebf774",
+      "sourceSha": "10b07b41287fc9b0adf2080800b15ad11ef2dc61",
       "subjects": {
         "商業概論": {
           "candidate": 25,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 5,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 5
@@ -143,7 +143,7 @@
           "candidate": 38,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 9,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 15
@@ -152,7 +152,7 @@
           "candidate": 25,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 7,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 7
@@ -161,7 +161,7 @@
           "candidate": 25,
           "expected": 0,
           "finalAnswerQaPass": 11,
-          "imagePreviewReady": 25,
+          "imagePreviewReady": 0,
           "ocrQaPass": 11,
           "studentReady": 5,
           "webpQaPass": 25
@@ -170,7 +170,7 @@
           "candidate": 24,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 21,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 23
@@ -179,7 +179,7 @@
           "candidate": 26,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 24,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 24
@@ -188,7 +188,7 @@
           "candidate": 42,
           "expected": 0,
           "finalAnswerQaPass": 0,
-          "imagePreviewReady": 28,
+          "imagePreviewReady": 0,
           "ocrQaPass": 0,
           "studentReady": 0,
           "webpQaPass": 42
