@@ -23,7 +23,6 @@ on:
       - .github/workflows/sudu-verified-integration-checks.yml
       - scripts/sudu_verified_publish.py
       - tests/test_sudu_verified_publish.py
-      - tests/test_sudu_pr14_explicit_negatives.py
       - tests/test_sudu_mb23_table_revision_20261114.py
       - tests/test_work_g8_actual_webp_negative_20261115.py
       - tests/sudu_real_reviewed_browser.cjs
@@ -220,6 +219,18 @@ jobs:
           test "$(git -C "$SUDU_TABLE_SOURCE_QA" rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git -C "$G8_ACTUAL_SOURCE" rev-parse HEAD)" = "$G8_ACTUAL_SHA"
           test -z "$(git -C "$G8_ACTUAL_SOURCE" status --porcelain)"
+          test -n "$WORK_G8_FROZEN_SOURCE"
+          test "$WORK_G8_FROZEN_SOURCE" = "$SUDU_PR14_FROZEN_SOURCE"
+          test "$G8_ACTUAL_SOURCE" != "$SUDU_TABLE_SOURCE_QA"
+          for root in "$SUDU_PR14_FROZEN_SOURCE" "$G8_ACTUAL_SOURCE"; do
+            test -d "$root/sudu/data/original/115"
+            test -s "$root/sudu/data/processed/115/questions.json"
+            test -s "$root/sudu/data/processed/115/webp-manifest.json"
+            test -s "$root/sudu/data/processed/115/review-evidence/115-00-MB-23-table-source-20261103.json"
+          done
+          test -s "$G8_ACTUAL_SOURCE/sudu/data/processed/115/webp-v5/00-MB/115-00-MB-20.webp"
+          test -s "$G8_ACTUAL_SOURCE/sudu/data/processed/115/webp-v2/00-MB/115-00-MB-23.webp"
+          test -s "$WORK_G8_FROZEN_SOURCE/sudu/data/processed/114/review-evidence/114-00-E-11-teaching-publisher-20261113.json"
           python -m pip install -q pillow requests beautifulsoup4 cryptography
           # A setUpClass SkipTest can yield exit 0 and Ran 0; require all methods.
           python -m unittest discover -s tests -p 'test_sudu_mb23_table_revision_20261114.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-mb23.log"
@@ -228,6 +239,9 @@ jobs:
           WORK_G8_FROZEN_SOURCE="$G8_ACTUAL_SOURCE" python -m unittest discover -s tests -p 'test_work_g8_actual_webp_negative_20261115.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-g8-actual.log"
           grep -Eq '^Ran 4 tests in ' "$RUNNER_TEMP/pr14-g8-actual.log"
           grep -qx 'OK' "$RUNNER_TEMP/pr14-g8-actual.log"
+          python -m unittest discover -s tests -p 'test_sudu_verified_publish.py' -k PR14ExplicitNegativeTests -v 2>&1 | tee "$RUNNER_TEMP/pr14-eight-negatives.log"
+          grep -Eq '^Ran 8 tests in ' "$RUNNER_TEMP/pr14-eight-negatives.log"
+          grep -qx 'OK' "$RUNNER_TEMP/pr14-eight-negatives.log"
           python -m unittest discover -s tests -p 'test_sudu*.py' -v 2>&1 | tee "$RUNNER_TEMP/pr14-all-sudu.log"
           grep -qx 'OK' "$RUNNER_TEMP/pr14-all-sudu.log"
           python scripts/sudu_verified_publish.py check
