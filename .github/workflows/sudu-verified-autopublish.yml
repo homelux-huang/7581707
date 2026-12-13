@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - scripts/sudu_verified_publish.py
+      - scripts/sudu_sync_source_preflight.py
       - scripts/sudu_pages_recovery.py
       - scripts/sudu_pages_evidence.py
       - .github/workflows/sudu-verified-autopublish.yml
@@ -46,10 +47,12 @@ jobs:
           fetch-depth: 1
           filter: blob:none
           sparse-checkout: |
-            sudu/data/processed/114
-            sudu/data/processed/115
-            sudu/DEMO_VISUAL_QA.md
-          sparse-checkout-cone-mode: true
+            /sudu/data/processed/114/
+            /sudu/data/processed/115/
+            /sudu/data/original/114/
+            /sudu/data/original/115/
+            /sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -60,28 +63,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TREE_114="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/114')"
-          TREE_115="$(git -C _source_qa rev-parse 'HEAD:sudu/data/processed/115')"
-          SIGNATURE="$(printf '%s\n%s\n' "$TREE_114" "$TREE_115" | sha256sum | cut -d' ' -f1)"
-          OLD="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("sourceTreeSignature",""))')"
+          MAIN_COMMIT="$(git rev-parse HEAD)"
+          SRC_COMMIT="$(git -C _source_qa rev-parse HEAD)"
+          # Fail before the unchanged-source shortcut or any candidate staging.
+          SIGNATURE="$(python scripts/sudu_sync_source_preflight.py --source _source_qa --sha "$SRC_COMMIT")"
+          OLD="$(python -c 'from scripts.sudu_sync_source_preflight import _strict_publication_json as read; from pathlib import Path;print(read(Path("sudu/data/approved/progress.json").read_bytes()).get("provenance",{}).get("sourceTreeSignature",""))')"
           # A stricter admission importer MUST recheck every previously
           # approved question, even with identical QA source subtrees.
           PUBLISHER_SHA="$(sha256sum scripts/sudu_verified_publish.py | cut -d' ' -f1)"
-          OLD_PUBLISHER_SHA="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("publisherCodeSha256",""))')"
+          OLD_PUBLISHER_SHA="$(python -c 'from scripts.sudu_sync_source_preflight import _strict_publication_json as read; from pathlib import Path;print(read(Path("sudu/data/approved/progress.json").read_bytes()).get("provenance",{}).get("publisherCodeSha256",""))')"
           echo "signature=$SIGNATURE" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git -C _source_qa rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "commit=$SRC_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "main_commit=$MAIN_COMMIT" >> "$GITHUB_OUTPUT"
           # Re-run the admission importer after schema upgrades, even when
           # the QA branch's 114/115 source subtree did not change.
           HAS_PREVIEW="$(python - <<'PY'
-          import json
+          from scripts.sudu_sync_source_preflight import _strict_publication_json as read
           from pathlib import Path
           try:
-              data=json.load(open("sudu/data/approved/progress.json"))
+              data=read(Path("sudu/data/approved/progress.json").read_bytes())
               ready=all(
                   data.get("provenance",{}).get("certificationSchemaVersion") == "student-reviewed-batch-v1"
-                  and isinstance(data["years"][str(year)].get("imagePreviewCount"),int)
+                  and type(data["years"][str(year)].get("imagePreviewCount")) is int
                   and Path(f"sudu/data/approved/preview/{year}.json").is_file()
-                  and json.load(open(f"sudu/data/approved/preview/{year}.json")).get("sourceSha")
+                  and read(Path(f"sudu/data/approved/preview/{year}.json").read_bytes()).get("sourceSha")
                       == data["provenance"].get("commit")
                   for year in (114,115)
               )
@@ -91,6 +96,7 @@ jobs:
           PY
           )"
           if [ "$SIGNATURE" = "$OLD" ] && [ "$PUBLISHER_SHA" = "$OLD_PUBLISHER_SHA" ] && [ "$HAS_PREVIEW" = "yes" ]; then
+            python -c 'from scripts.sudu_sync_source_preflight import verify_publication_preservation as verify; import sys; print("PASS: unchanged baseline publication", verify(".", sys.argv[1]))' "$MAIN_COMMIT"
             echo "updated=false" >> "$GITHUB_OUTPUT"
             echo "No relevant source-data change"
           else
@@ -102,6 +108,7 @@ jobs:
         env:
           SRC_COMMIT: ${{ steps.snapshot.outputs.commit }}
           SRC_SIGNATURE: ${{ steps.snapshot.outputs.signature }}
+          BASELINE_SHA: ${{ steps.snapshot.outputs.main_commit }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -109,6 +116,8 @@ jobs:
           python scripts/sudu_verified_publish.py stage --source _source_qa --dest . --sha "$SRC_COMMIT" --signature "$SRC_SIGNATURE"
           python scripts/sudu_verified_publish.py check
           python -m scripts.sudu_pages_evidence --site . --target "$(git rev-parse HEAD)" --align-source _source_qa
+          # Always inspect the staged/aligned physical output before diff/changed detection.
+          python -c 'from scripts.sudu_sync_source_preflight import verify_publication_preservation as verify; import sys; print("PASS: Preview Preservation Gate", verify(".", sys.argv[1], source_sha=sys.argv[2], source_signature=sys.argv[3]))' "$BASELINE_SHA" "$SRC_COMMIT" "$SRC_SIGNATURE"
           if git diff --quiet -- sudu/data/approved && [ -z "$(git ls-files --others --exclude-standard -- sudu/data/approved)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else

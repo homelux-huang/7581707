@@ -22,6 +22,8 @@ on:
       - tests/sudu_browser_smoke.cjs
       - .github/workflows/sudu-verified-integration-checks.yml
       - scripts/sudu_verified_publish.py
+      - scripts/sudu_sync_source_preflight.py
+      - tests/test_sudu_sync_source_preflight.py
       - tests/test_sudu_verified_publish.py
       - tests/test_sudu_mb23_table_revision_20261114.py
       - tests/test_work_g8_actual_webp_negative_20261115.py
@@ -90,12 +92,12 @@ jobs:
           fetch-depth: 1
           filter: blob:none
           sparse-checkout: |
-            sudu/data/processed/114
-            sudu/data/processed/115
-            sudu/data/original/114
-            sudu/data/original/115
-            sudu/DEMO_VISUAL_QA.md
-          sparse-checkout-cone-mode: true
+            /sudu/data/processed/114/
+            /sudu/data/processed/115/
+            /sudu/data/original/114/
+            /sudu/data/original/115/
+            /sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -103,8 +105,12 @@ jobs:
         run: |
           set -e
           python -m pip install -q pillow
-          python scripts/sudu_verified_publish.py stage --source _source_qa --dest . --sha "$(git -C _source_qa rev-parse HEAD)"
+          BASELINE_SHA="$(git rev-parse HEAD)"
+          SOURCE_SHA="$(git -C _source_qa rev-parse HEAD)"
+          SOURCE_SIGNATURE="$(python scripts/sudu_sync_source_preflight.py --source _source_qa --sha "$SOURCE_SHA")"
+          python scripts/sudu_verified_publish.py stage --source _source_qa --dest . --sha "$SOURCE_SHA" --signature "$SOURCE_SIGNATURE"
           python scripts/sudu_verified_publish.py check
+          python -c 'from scripts.sudu_sync_source_preflight import verify_publication_preservation as verify; import sys; print("PASS: Preview Preservation Gate", verify(".", sys.argv[1], source_sha=sys.argv[2], source_signature=sys.argv[3]))' "$BASELINE_SHA" "$SOURCE_SHA" "$SOURCE_SIGNATURE"
           PYTHONPATH=. python tests/sudu_staging_student_certificates.py
           mkdir -p _qa_real_student_fixture
           cp sudu/data/approved/115.json _qa_real_student_fixture/115.json
