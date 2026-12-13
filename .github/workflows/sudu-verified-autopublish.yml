@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - scripts/sudu_verified_publish.py
+      - scripts/sudu_sync_source_preflight.py
       - scripts/sudu_pages_recovery.py
       - scripts/sudu_pages_evidence.py
       - .github/workflows/sudu-verified-autopublish.yml
@@ -46,12 +47,12 @@ jobs:
           fetch-depth: 1
           filter: blob:none
           sparse-checkout: |
-            sudu/data/original/114
-            sudu/data/original/115
-            sudu/data/processed/114
-            sudu/data/processed/115
-            sudu/DEMO_VISUAL_QA.md
-          sparse-checkout-cone-mode: true
+            /sudu/data/processed/114/
+            /sudu/data/processed/115/
+            /sudu/data/original/114/
+            /sudu/data/original/115/
+            /sudu/DEMO_VISUAL_QA.md
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -62,31 +63,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Include the actual source-page trees and historical report used by image QA.
-          SOURCE_OBJECTS="$(git -C _source_qa rev-parse \
-            HEAD:sudu/data/original/114 HEAD:sudu/data/original/115 \
-            HEAD:sudu/data/processed/114 HEAD:sudu/data/processed/115 \
-            HEAD:sudu/DEMO_VISUAL_QA.md)"
-          SIGNATURE="$(printf '%s\n' "$SOURCE_OBJECTS" | sha256sum | cut -d' ' -f1)"
-          OLD="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("sourceTreeSignature",""))')"
+          MAIN_COMMIT="$(git rev-parse HEAD)"
+          SRC_COMMIT="$(git -C _source_qa rev-parse HEAD)"
+          # Fail before the unchanged-source shortcut or any candidate staging.
+          SIGNATURE="$(python scripts/sudu_sync_source_preflight.py --source _source_qa --sha "$SRC_COMMIT")"
+          OLD="$(python -c 'from scripts.sudu_sync_source_preflight import _strict_publication_json as read; from pathlib import Path;print(read(Path("sudu/data/approved/progress.json").read_bytes()).get("provenance",{}).get("sourceTreeSignature",""))')"
           # A stricter admission importer MUST recheck every previously
           # approved question, even with identical QA source subtrees.
           PUBLISHER_SHA="$(sha256sum scripts/sudu_verified_publish.py | cut -d' ' -f1)"
-          OLD_PUBLISHER_SHA="$(python -c 'import json;print(json.load(open("sudu/data/approved/progress.json")).get("provenance",{}).get("publisherCodeSha256",""))')"
+          OLD_PUBLISHER_SHA="$(python -c 'from scripts.sudu_sync_source_preflight import _strict_publication_json as read; from pathlib import Path;print(read(Path("sudu/data/approved/progress.json").read_bytes()).get("provenance",{}).get("publisherCodeSha256",""))')"
           echo "signature=$SIGNATURE" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git -C _source_qa rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "commit=$SRC_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "main_commit=$MAIN_COMMIT" >> "$GITHUB_OUTPUT"
           # Re-run the admission importer after schema upgrades, even when
           # the QA branch's 114/115 source subtree did not change.
           HAS_PREVIEW="$(python - <<'PY'
-          import json
+          from scripts.sudu_sync_source_preflight import _strict_publication_json as read
           from pathlib import Path
           try:
-              data=json.load(open("sudu/data/approved/progress.json"))
+              data=read(Path("sudu/data/approved/progress.json").read_bytes())
               ready=all(
                   data.get("provenance",{}).get("certificationSchemaVersion") == "student-reviewed-batch-v1"
-                  and isinstance(data["years"][str(year)].get("imagePreviewCount"),int)
+                  and type(data["years"][str(year)].get("imagePreviewCount")) is int
                   and Path(f"sudu/data/approved/preview/{year}.json").is_file()
-                  and json.load(open(f"sudu/data/approved/preview/{year}.json")).get("sourceSha")
+                  and read(Path(f"sudu/data/approved/preview/{year}.json").read_bytes()).get("sourceSha")
                       == data["provenance"].get("commit")
                   for year in (114,115)
               )
@@ -96,6 +96,7 @@ jobs:
           PY
           )"
           if [ "$SIGNATURE" = "$OLD" ] && [ "$PUBLISHER_SHA" = "$OLD_PUBLISHER_SHA" ] && [ "$HAS_PREVIEW" = "yes" ]; then
+            python -c 'from scripts.sudu_sync_source_preflight import verify_publication_preservation as verify; import sys; print("PASS: unchanged baseline publication", verify(".", sys.argv[1]))' "$MAIN_COMMIT"
             echo "updated=false" >> "$GITHUB_OUTPUT"
             echo "No relevant source-data change"
           else
@@ -107,6 +108,7 @@ jobs:
         env:
           SRC_COMMIT: ${{ steps.snapshot.outputs.commit }}
           SRC_SIGNATURE: ${{ steps.snapshot.outputs.signature }}
+          BASELINE_SHA: ${{ steps.snapshot.outputs.main_commit }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -114,58 +116,13 @@ jobs:
           python scripts/sudu_verified_publish.py stage --source _source_qa --dest . --sha "$SRC_COMMIT" --signature "$SRC_SIGNATURE"
           python scripts/sudu_verified_publish.py check
           python -m scripts.sudu_pages_evidence --site . --target "$(git rev-parse HEAD)" --align-source _source_qa
+          # Always inspect the staged/aligned physical output before diff/changed detection.
+          python -c 'from scripts.sudu_sync_source_preflight import verify_publication_preservation as verify; import sys; print("PASS: Preview Preservation Gate", verify(".", sys.argv[1], source_sha=sys.argv[2], source_signature=sys.argv[3]))' "$BASELINE_SHA" "$SRC_COMMIT" "$SRC_SIGNATURE"
           if git diff --quiet -- sudu/data/approved && [ -z "$(git ls-files --others --exclude-standard -- sudu/data/approved)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Stop before handoff if existing student content would disappear or change
-        if: steps.candidate.outputs.changed == 'true'
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          import subprocess
-
-          def read_rows(raw, filename, side):
-              rows = {}
-              for row in json.loads(raw)["questions"]:
-                  qid = row["canonicalId"]
-                  if qid in rows:
-                      raise SystemExit(f"{side} {filename}: duplicate QID {qid}")
-                  rows[qid] = row
-              return rows
-
-          def refs(row):
-              return {(item["image"], item["sha256"])
-                      for item in row["sharedImages"]}
-
-          issues = []
-          for year in (114, 115):
-              for kind in ("approved", "preview"):
-                  path = Path("sudu/data/approved")
-                  if kind == "preview":
-                      path /= "preview"
-                  path /= f"{year}.json"
-                  baseline = read_rows(subprocess.check_output(
-                      ["git", "show", f"HEAD:{path.as_posix()}"]), path, "Main")
-                  candidate = read_rows(path.read_bytes(), path, "Candidate")
-                  for qid in sorted(baseline.keys() - candidate.keys()):
-                      issues.append(f"{year} {kind}: missing {qid}")
-                  if kind == "preview":
-                      for qid in sorted(baseline.keys() & candidate.keys()):
-                          old, new = baseline[qid], candidate[qid]
-                          if (old["image"], old["imageSha256"]) != (new["image"], new["imageSha256"]):
-                              issues.append(f"{year} preview: {qid} image changed")
-                          for image, _ in sorted(refs(old) - refs(new)):
-                              issues.append(f"{year} preview: {qid} lost or changed shared image {image}")
-          if issues:
-              raise SystemExit("Sync blocked; confirm withdrawals or recrops by explicit review:\n"
-                               + "\n".join(issues))
-          print("PASS: all main preview IDs, images, shared links and answerable IDs retained")
-          PY
-
       - name: Pin candidate and emit authorized Draft PR handoff (NO RELEASE)
         if: steps.candidate.outputs.changed == 'true'
         shell: bash

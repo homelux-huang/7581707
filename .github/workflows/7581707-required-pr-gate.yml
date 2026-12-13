@@ -35,6 +35,7 @@ jobs:
           python scripts/check_sudu.py
           python scripts/sudu_verified_publish.py check
           python -m unittest discover -s tests -p 'test_sudu_verified_publish.py' -v
+          python -m unittest discover -s tests -p 'test_sudu_sync_source_preflight.py' -v
           python -m unittest discover -s backend/tests -v
           node --test tests/share.test.cjs
           node tests/sudu_scoring_test.cjs
