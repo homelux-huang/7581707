@@ -360,6 +360,41 @@ function formatStudyValue(q,key,value){
  if(q.subject==='英文'&&(key==='同意相關單字'||key==='反意相關單字')){
   return '<span class="level-vocab">'+esc(text.replace(/\blow\s*:/gi,'初級：').replace(/\bmid\s*:/gi,'中級：').replace(/\bhigh\s*:/gi,'高級：'))+'</span>';
  }
+ if(q.subject==='英文'&&key==='新聞時事例句'&&q.canonicalId){
+  // The Demo sample is keyed by QUESTION NUMBER, not year or canonical ID.
+  // Never substitute a 115 Demo sample for another year's real exam question.
+  // Use only this admitted question's author-reviewed text and highlights.
+  // Mark only substrings that ACTUALLY occur in this annual sentence.
+  // One annual question can have several source keywords: using find() would
+  // silently hide the exam word whenever a different keyword occurred first.
+  const terms=Array.isArray(q.highlights)?q.highlights.filter(t=>typeof t==='string'&&t.trim()):[];
+  const lower=text.toLowerCase(),positions=[];
+  for(const term of new Set(terms)){
+   const needle=term.toLowerCase();
+   let offset=0,index=lower.indexOf(needle,offset);
+   while(index>=0){
+    positions.push({from:index,to:index+term.length});
+    offset=index+Math.max(1,term.length);
+    index=lower.indexOf(needle,offset);
+   }
+  }
+  positions.sort((a,b)=>a.from-b.from||b.to-a.to);
+  let safe='',offset=0;
+  for(const item of positions){
+   if(item.from<offset)continue; // Never overlap nested source highlights.
+   safe+=esc(text.slice(offset,item.from))+
+    '<mark class="exam-highlight">'+esc(text.slice(item.from,item.to))+'</mark>';
+   offset=item.to;
+  }
+  safe+=esc(text.slice(offset));
+  // The matching annual candidate's Chinese sentence belongs in the same
+  // existing guide field. guideEntries() already removes its separate title;
+  // never silently discard that translation or borrow Demo news by q.id.
+  const zh=q.extra?.['新聞時事中文翻譯'];
+  const bilingual=hasStudyValue(zh)&&!text.includes(zh)?
+    '<span class="news-zh"><b>中文：</b>'+esc(zh)+'</span>':'';
+  return '<span class="news-en">'+safe+'</span>'+bilingual;
+ }
  if(q.subject==='英文'&&key==='新聞時事例句'){
   const news=((window.DEMO_LEARNING_CONFIG||{}).englishNewsExamples||{})[String(q.id)];
   if(news){
@@ -470,7 +505,14 @@ function guideEntries(q){
  // Existing guide fields win; only truly new memory content is transferred.
  // A calculation is always first, and absent conceptual calculations stay hidden.
  const extra=subjectEntries(q);
- const common=[['觀念',q.concept],['延伸閱讀',q.extension],['公式／分錄',q.formula],['出處',sourceText(q)]].filter(x=>hasStudyValue(x[1]));
+ // Formula text is not proof that a question involves a calculation.
+ // Only explicit, nonempty exam steps can carry a 公式／分錄 label.
+ // Keep conceptual explanation visible as 解題線索 on non-calculation questions.
+ const calcRecord=((window.DEMO_LEARNING_CONFIG||{}).examCalculations||{})[q.subject+'|'+q.id];
+ const hasExamSteps=calcRecord?.hasExamCalculation===true&&Array.isArray(calcRecord.lines)&&calcRecord.lines.length>0;
+ const common=[['觀念',q.concept],['延伸閱讀',q.extension],
+               [hasExamSteps?'公式／分錄':'解題線索',q.formula],
+               ['出處',sourceText(q)]].filter(x=>hasStudyValue(x[1]));
  // English: move the vocabulary/news items from the correct option into the
  // TOP of the subject guide, preserving their exact content and order.
  const englishTop=['中文翻譯','發音','同意相關單字','反意相關單字','新聞時事例句'];
