@@ -1,7 +1,7 @@
 # 統測題庫完整度稽核
 
-產生時間：2026-12-11T14:10:35.994794+00:00。
-基準 commit：`da2cd3fdba4ecbf87cba1dae17ed00130b56a55e`。資料指紋：`5b4fe353ddc7b9a141d8f02fe18b4ba71cc689104fcdce970e9fee3795ece322`。
+產生時間：2026-12-20T21:26:41.282402+00:00。
+基準 commit：`52201939228e466bbd3902d672a4fd4576bf3683`。資料指紋：`0801ce0fb5dc1f67c139e7afa3c50efd2fafb952b2bf1f5423d12782ee1a2b9b`。
 
 重跑：`python scripts/check_tcte_corpus.py --decode-images --json sudu/data/corpus-audit.json --markdown docs/SUDU_CORPUS_AUDIT.md`。
 結構檢查通過只代表格式、索引及圖檔完整性，不表示所有原題、答案、教學或計分完成。
